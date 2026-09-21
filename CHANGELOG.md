@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Print-friendly drawings: all lines are pure black, since a label printer cannot reproduce the gray that hidden edges used to be drawn in, and the image is cropped to the drawing so it is not shrunk by a built-in margin. Line thickness is now set so that every fastener prints at the same weight, instead of large parts coming out hairline-thin.
 - Label layout for 26 standards: the new drawings are narrower than the pictures they replace, so these labels no longer put the drawing across the top as a full-width band with both lines of text side by side underneath. The drawing now sits next to the text, the same way it does for every other standard. Affected are mostly long fasteners such as ISO 4014, DIN 609 and DIN 444.
 
+## [3.1.1] - 2026-09-19
+
+### Fixed
+
+- Batch mode: adding a nut, washer or ring to the batch right after a screw no longer prints the screw's old length on the label. The preview already dropped it; the batch chip, the label list and the exported strip now do too.
+- Exporting a nut, washer or ring PNG right after a screw no longer adds the screw's old length to the file name, for example `DIN125_M6.png` instead of `DIN125_M6x20mm.png`.
+- Switching to a washer right after a fine-pitch screw no longer prints the old pitch on the label, in the preview and in the batch.
+
 ## [3.1.0] - 2026-08-04
 
 ### Fixed

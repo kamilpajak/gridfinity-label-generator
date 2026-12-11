@@ -52,6 +52,7 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             render_two_views(
                 part, preset_for_hardware_type(entry["hardwareType"]), str(svg_path),
                 front_part=front_part, front_symbols=front_symbols,
+                front_hidden=axial is None,
             )
             sha = hashlib.sha256(svg_path.read_bytes()).hexdigest()
             manifest["standards"][sid] = {

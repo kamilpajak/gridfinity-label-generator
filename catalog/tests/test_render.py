@@ -360,7 +360,8 @@ def test_default_front_arguments_leave_the_output_unchanged(tmp_path: Path):
     part = slotted_screw(**CHEESE)
     plain, explicit = tmp_path / "plain.svg", tmp_path / "explicit.svg"
     render_two_views(part, DEFAULT_AXIS_Z, str(plain))
-    render_two_views(part, DEFAULT_AXIS_Z, str(explicit), front_part=None, front_symbols=())
+    render_two_views(part, DEFAULT_AXIS_Z, str(explicit), front_part=None, front_symbols=(),
+                     front_hidden=True)
 
     assert plain.read_bytes() == explicit.read_bytes()
 
@@ -402,3 +403,18 @@ def test_axial_view_head_outline_is_one_closed_circle(tmp_path: Path, shape):
         and all(abs(math.hypot(x, y) - radius) < _RADIUS_TOLERANCE for x, y in pts)
     ]
     assert len(closed_circles) == 1
+
+
+def test_front_hidden_false_drops_hidden_edges_from_the_front_view_only(tmp_path: Path):
+    from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+
+    front_part, front_symbols = slotted_screw_axial_view(**CHEESE)
+    out = tmp_path / "simplified.svg"
+    render_two_views(slotted_screw(**CHEESE), DEFAULT_AXIS_Z, str(out), front_part=front_part,
+                     front_symbols=front_symbols, front_hidden=False)
+
+    hidden = _polylines(_layer(out.read_text(), "Hidden"))
+    front_edge = CHEESE["dk"] / 2 + _RADIUS_TOLERANCE
+    assert not [p for p in hidden if all(x <= front_edge for x, _ in p)]
+    assert [p for p in hidden if all(x > front_edge for x, _ in p)]

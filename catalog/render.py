@@ -296,7 +296,7 @@ def _edges_bbox(edges):
 
 
 def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
-                     front_part=None, front_symbols=()) -> None:
+                     front_part=None, front_symbols=(), front_hidden: bool = True) -> None:
     """Project `part` into a front and a side view and write them as one SVG.
 
     `front_part` replaces `part` for the front view only, and `front_symbols` adds
@@ -304,11 +304,14 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     The pair implements the ISO 6410-3 Table 1 (simplified representation) of a screw drive:
     the recess is not projected — it would cut the head outline open where it runs
     off the rim — but drawn as a line at 45 degrees instead. Leave both alone and
-    the projection is unchanged.
+    the projection is unchanged. `front_hidden=False` drops the front view's hidden
+    edges, which Table 1 does not draw.
     """
     v_front, h_front = (front_part if front_part is not None else part).project_to_viewport(
         viewport_origin=preset.front_origin, viewport_up=preset.front_up
     )
+    if not front_hidden:
+        h_front = []
     v_side, h_side = part.project_to_viewport(
         viewport_origin=preset.side_origin, viewport_up=preset.side_up
     )

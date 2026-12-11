@@ -89,9 +89,9 @@
 											></span>
 											{#if hasTitle}
 												<span>
-													<strong class="font-medium text-slate-300"
-														>{item.substring(0, colonIndex)}</strong
-													>{item.substring(colonIndex)}
+													<strong class="font-medium text-slate-300">
+														{item.substring(0, colonIndex)}
+													</strong>{item.substring(colonIndex)}
 												</span>
 											{:else}
 												<span>{item}</span>

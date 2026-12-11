@@ -137,9 +137,9 @@
 		<div class="space-y-3">
 			<div>
 				<div class="mb-2 flex items-center justify-between">
-					<span class="text-[11px] text-muted-foreground"
-						>{UI_TEXT.settings.dimensions.labelWidth}</span
-					>
+					<span class="text-[11px] text-muted-foreground">
+						{UI_TEXT.settings.dimensions.labelWidth}
+					</span>
 					<span class="font-mono text-xs text-cyan-400">{labelWidth}mm</span>
 				</div>
 				<Slider

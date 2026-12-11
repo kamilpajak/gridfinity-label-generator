@@ -91,11 +91,12 @@
 				class="flex items-center justify-between rounded-md px-3 py-2"
 			>
 				<div class="flex flex-1 flex-col">
-					<span class="font-mono text-xs font-bold text-slate-200"
-						>{formatDesignations(standard)}</span
-					>
-					<span class="mt-0.5 text-[10px] leading-tight text-slate-500">{standard.description}</span
-					>
+					<span class="font-mono text-xs font-bold text-slate-200">
+						{formatDesignations(standard)}
+					</span>
+					<span class="mt-0.5 text-[10px] leading-tight text-slate-500">
+						{standard.description}
+					</span>
 				</div>
 				{#if standard.image}
 					<StandardImage

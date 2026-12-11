@@ -542,13 +542,15 @@
 				<Tabs.Trigger
 					value="single"
 					class="h-auto min-h-[36px] flex-1 rounded-lg px-4 py-2 text-xs font-bold text-slate-500 transition-all hover:text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:ring-1 data-[state=active]:ring-slate-600 dark:text-slate-500 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white"
-					>Single Label</Tabs.Trigger
 				>
+					Single Label
+				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="batch"
 					class="h-auto min-h-[36px] flex-1 rounded-lg px-4 py-2 text-xs font-bold text-slate-500 transition-all hover:text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:ring-1 data-[state=active]:ring-slate-600 dark:text-slate-500 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white"
-					>Batch Mode</Tabs.Trigger
 				>
+					Batch Mode
+				</Tabs.Trigger>
 			</Tabs.List>
 
 			<!-- Product Information (shared by single + batch) -->
@@ -571,9 +573,9 @@
 
 				<div class="grid grid-cols-2 gap-4">
 					<div class="space-y-2">
-						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-							>{UI_TEXT.productType.label}</label
-						>
+						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+							{UI_TEXT.productType.label}
+						</label>
 						<ToggleGroup
 							value={labelMode}
 							onValueChange={handleLabelModeChange}
@@ -585,20 +587,24 @@
 							<ToggleGroupItem
 								value="fastener"
 								class="min-h-[34px] w-full flex-1 rounded-md px-2 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-slate-300 data-[state=on]:bg-slate-800 data-[state=on]:text-white data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-slate-700"
-								data-testid="mode-fastener">{UI_TEXT.productType.fastener}</ToggleGroupItem
+								data-testid="mode-fastener"
 							>
+								{UI_TEXT.productType.fastener}
+							</ToggleGroupItem>
 							<ToggleGroupItem
 								value="general"
 								class="min-h-[34px] w-full flex-1 rounded-md px-2 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-slate-300 data-[state=on]:bg-slate-800 data-[state=on]:text-white data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-slate-700"
-								data-testid="mode-general">{UI_TEXT.productType.generalItem}</ToggleGroupItem
+								data-testid="mode-general"
 							>
+								{UI_TEXT.productType.generalItem}
+							</ToggleGroupItem>
 						</ToggleGroup>
 					</div>
 
 					<div class="space-y-2">
-						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-							>{UI_TEXT.measurementSystem.label}</label
-						>
+						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+							{UI_TEXT.measurementSystem.label}
+						</label>
 						<ToggleGroup
 							value={measurementSystem}
 							onValueChange={handleMeasurementSystemChange}
@@ -611,22 +617,26 @@
 							<ToggleGroupItem
 								value="metric"
 								class="min-h-[34px] w-full flex-1 rounded-md px-2 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-slate-300 data-[state=on]:bg-slate-800 data-[state=on]:text-white data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-slate-700"
-								data-testid="metric-button">{UI_TEXT.measurementSystem.metric}</ToggleGroupItem
+								data-testid="metric-button"
 							>
+								{UI_TEXT.measurementSystem.metric}
+							</ToggleGroupItem>
 							<ToggleGroupItem
 								value="imperial"
 								class="min-h-[34px] w-full flex-1 rounded-md px-2 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-slate-300 data-[state=on]:bg-slate-800 data-[state=on]:text-white data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-slate-700"
-								data-testid="imperial-button">{UI_TEXT.measurementSystem.imperial}</ToggleGroupItem
+								data-testid="imperial-button"
 							>
+								{UI_TEXT.measurementSystem.imperial}
+							</ToggleGroupItem>
 						</ToggleGroup>
 					</div>
 				</div>
 
 				{#if labelMode === 'fastener'}
 					<div class="space-y-2">
-						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-							>{UI_TEXT.fields.standard}{@render requiredMark()}</label
-						>
+						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+							{UI_TEXT.fields.standard}{@render requiredMark()}
+						</label>
 						<Popover.Root bind:open={standardsOpen}>
 							<Popover.Trigger>
 								{#snippet child({ props })}
@@ -666,8 +676,9 @@
 						<label
 							for="optional-note"
 							class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-							>{UI_TEXT.fields.note}</label
 						>
+							{UI_TEXT.fields.note}
+						</label>
 						<Input
 							id="optional-note"
 							bind:value={optionalNote}
@@ -682,8 +693,9 @@
 							<label
 								for="thread-size"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.threadSize}{@render requiredMark()}</label
 							>
+								{UI_TEXT.fields.threadSize}{@render requiredMark()}
+							</label>
 							<Select bind:value={threadSize} type="single">
 								<SelectTrigger id="thread-size" class="w-full" data-testid="thread-size-select">
 									{#if threadSize}
@@ -703,8 +715,9 @@
 							<label
 								for="pitch"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.threadPitch}</label
 							>
+								{UI_TEXT.fields.threadPitch}
+							</label>
 							<Select bind:value={pitch} type="single">
 								<SelectTrigger
 									id="pitch"
@@ -719,11 +732,11 @@
 									{/if}
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value=""
-										>{measurementSystem === 'imperial'
+									<SelectItem value="">
+										{measurementSystem === 'imperial'
 											? UI_TEXT.placeholders.standardPitchImperial
-											: UI_TEXT.placeholders.standardPitchMetric}</SelectItem
-									>
+											: UI_TEXT.placeholders.standardPitchMetric}
+									</SelectItem>
 									{#each availablePitchOptions as pitchOption (pitchOption.value)}
 										<SelectItem value={pitchOption.value}>{pitchOption.label}</SelectItem>
 									{/each}
@@ -734,10 +747,11 @@
 							<label
 								for="length"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.length} ({measurementSystem === 'metric'
-									? 'mm'
-									: 'in'}){#if !lengthDisabled}{@render requiredMark()}{/if}</label
 							>
+								{UI_TEXT.fields.length} ({measurementSystem === 'metric'
+									? 'mm'
+									: 'in'}){#if !lengthDisabled}{@render requiredMark()}{/if}
+							</label>
 							<Input
 								id="length"
 								bind:value={length}
@@ -758,8 +772,9 @@
 							<label
 								for="qr-code-url"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.qrCode}</label
 							>
+								{UI_TEXT.fields.qrCode}
+							</label>
 							<Input
 								id="qr-code-url"
 								bind:value={qrCodeUrl}
@@ -776,8 +791,9 @@
 							<label
 								for="primary-text"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.primaryText}</label
 							>
+								{UI_TEXT.fields.primaryText}
+							</label>
 							<Input
 								id="primary-text"
 								bind:value={primaryText}
@@ -790,8 +806,9 @@
 							<label
 								for="secondary-text"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.secondaryText}</label
 							>
+								{UI_TEXT.fields.secondaryText}
+							</label>
 							<Input
 								id="secondary-text"
 								bind:value={secondaryText}
@@ -827,8 +844,9 @@
 							<label
 								for="qr-code-url"
 								class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-								>{UI_TEXT.fields.qrCode}</label
 							>
+								{UI_TEXT.fields.qrCode}
+							</label>
 							<Input
 								id="qr-code-url"
 								bind:value={qrCodeUrl}
@@ -850,9 +868,9 @@
 					onclick={() => (settingsExpanded = !settingsExpanded)}
 					class="flex w-full items-center justify-between text-left"
 				>
-					<span class="text-xs font-bold tracking-widest text-slate-400 uppercase"
-						>{UI_TEXT.cards.labelSettings}</span
-					>
+					<span class="text-xs font-bold tracking-widest text-slate-400 uppercase">
+						{UI_TEXT.cards.labelSettings}
+					</span>
 					<ChevronDownIcon
 						class="h-5 w-5 text-slate-500 transition-transform duration-200 {settingsExpanded
 							? 'rotate-180'
@@ -913,9 +931,9 @@
 					<h2 class="text-xs font-bold tracking-widest text-slate-400 uppercase">Batch Settings</h2>
 
 					<div class="space-y-2">
-						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase"
-							>Tape Height (Global)</label
-						>
+						<label class="block text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+							Tape Height (Global)
+						</label>
 						<ToggleGroup
 							value={String(batchState.height)}
 							onValueChange={handleBatchHeightChange}
@@ -924,20 +942,24 @@
 							class="w-full"
 							data-testid="tape-height-toggle"
 						>
-							<ToggleGroupItem value="9" class="min-h-[36px] flex-1" data-testid="tape-height-9mm"
-								>9mm</ToggleGroupItem
+							<ToggleGroupItem value="9" class="min-h-[36px] flex-1" data-testid="tape-height-9mm">
+								9mm
+							</ToggleGroupItem>
+							<ToggleGroupItem
+								value="12"
+								class="min-h-[36px] flex-1"
+								data-testid="tape-height-12mm"
 							>
-							<ToggleGroupItem value="12" class="min-h-[36px] flex-1" data-testid="tape-height-12mm"
-								>12mm</ToggleGroupItem
-							>
+								12mm
+							</ToggleGroupItem>
 						</ToggleGroup>
 					</div>
 
 					<div class="flex items-center justify-between text-sm">
 						<span class="font-bold text-slate-300">Progress</span>
-						<span class="font-mono text-xs text-cyan-400" data-testid="batch-progress-text"
-							>{batchState.labels.length} / {batchState.maxLabels} labels</span
-						>
+						<span class="font-mono text-xs text-cyan-400" data-testid="batch-progress-text">
+							{batchState.labels.length} / {batchState.maxLabels} labels
+						</span>
 					</div>
 
 					<Button
@@ -1079,8 +1101,10 @@
 					<span class="hidden text-slate-700 sm:inline">&middot;</span>
 					<button
 						onclick={() => (privacyModalOpen = true)}
-						class="transition-colors hover:text-slate-300">Privacy Policy</button
+						class="transition-colors hover:text-slate-300"
 					>
+						Privacy Policy
+					</button>
 				</div>
 			</footer>
 		</div>

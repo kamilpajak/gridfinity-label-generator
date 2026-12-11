@@ -202,9 +202,9 @@
 						{/if}
 						{#if contactEmail}
 							For privacy questions, contact
-							<a href="mailto:{contactEmail}" class="text-cyan-400 hover:underline"
-								>{contactEmail}</a
-							>.
+							<a href="mailto:{contactEmail}" class="text-cyan-400 hover:underline">
+								{contactEmail}
+							</a>.
 						{/if}
 					</p>
 				{:else}

@@ -114,7 +114,9 @@ rhythm to it collapsed 69 of 125 axes into a solid line when the pen went from
 **The axial view of `slotted_screw` draws the drive as the ISO 6410-3:2021 Table 1
 symbol**, not as the cut geometry: one thick 45 degree line for a slot, a small x
 for a cross recess sized by `drive_m`. The registry entry in `AXIAL_VIEWS`
-(`catalog/models/_registry.py`) selects the uncut part plus the symbol. The uncut
+(`catalog/models/_registry.py`) selects the uncut part plus the symbol, and that view
+drops its hidden edges (`front_hidden=False`): Table 1 draws none, and the dashed
+shank circle printed as an open arc that reads like the thread symbol. The uncut
 countersunk head reaches dk/2 only when uncut: the cut outline stopped short of it
 (x = -8.913 instead of -9.0), so the DIN 963 view box grows by about 0.09mm per side.
 Line weight and chord tolerance scale with the drawing size, so the DIN 963 line

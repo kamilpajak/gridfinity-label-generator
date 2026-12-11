@@ -215,6 +215,49 @@ def test_build_draws_the_drive_symbol_for_a_slotted_screw(tmp_path: Path):
     assert sum(is_slot(p) for p in ends) == 1
 
 
+def test_build_draws_the_uncut_countersunk_rim_in_the_axial_view(tmp_path: Path):
+    import math
+    import re
+    import xml.etree.ElementTree as ET
+    from catalog.build_catalog import build
+
+    shape = {"head": "countersunk", "drive": "slot", "dk": 18.0, "k": 5.0, "length": 30.0,
+             "d_shank": 10.0, "drive_w": 2.5, "drive_t": 2.3}
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "slotted_screws.json").write_text(json.dumps({
+        "din963": {
+            "family": "slotted_screw",
+            "shape": shape,
+            "hardwareType": "screw",
+            "source": "DIN 963 (M10) — fixture",
+            "verified": False,
+            "designations": [{"system": "DIN", "code": "963"}],
+        }
+    }))
+    out = tmp_path / "out"
+
+    report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
+
+    assert report["ok"] == ["din963"]
+    root = ET.fromstring((out / "din963.svg").read_text())
+    visible = next(g for g in root.iter() if g.get("id") == "Visible")
+    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+    paths = []
+    for el in visible:
+        if el.tag.rsplit("}", 1)[-1] == "path":
+            for sub in re.split(r"(?=M)", el.get("d")):
+                pts = [(float(x), float(y)) for x, y in re.findall(rf"({num})[ ,]+({num})", sub)]
+                if pts:
+                    paths.append(pts)
+
+    def is_rim(pts):
+        return (math.dist(pts[0], pts[-1]) < 1e-3
+                and all(abs(math.hypot(x, y) - shape["dk"] / 2) < 0.01 for x, y in pts))
+
+    assert sum(is_rim(p) for p in paths) == 1
+
+
 def test_build_output_unchanged_for_family_without_axial_view(tmp_path: Path):
     from catalog.build_catalog import build
     from catalog.models._registry import build_part

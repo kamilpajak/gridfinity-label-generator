@@ -93,3 +93,21 @@ def test_integrate_touches_nothing_when_one_standard_is_rejected(tmp_path: Path)
 
     assert list(static_dir.iterdir()) == []
     assert json.loads(mappings.read_text()) == {}
+
+
+def test_served_svgs_match_the_manifest():
+    import hashlib
+
+    root = Path(__file__).resolve().parents[2]
+    standards = json.loads((root / "catalog/out/manifest.json").read_text())["standards"]
+    served = root / "static/images/standards"
+
+    stale = []
+    for name in sorted({entry["svg"] for entry in standards.values()}):
+        path = served / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != next(
+            e["sha256"] for e in standards.values() if e["svg"] == name
+        ):
+            stale.append(name)
+
+    assert stale == []

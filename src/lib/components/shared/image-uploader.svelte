@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button';
-	import type { CustomImage } from '$lib/types/batch';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import type { CustomImage } from '#lib/types/batch.ts';
 	import {
 		validateImageFile,
 		processImageInBrowser,
 		isSvgFile,
 		processImage,
 		ALLOWED_TYPES
-	} from '$lib/utils/image-utils';
+	} from '#lib/utils/image-utils.ts';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import XIcon from '@lucide/svelte/icons/x';
 	import LoaderIcon from '@lucide/svelte/icons/loader';
@@ -176,9 +176,9 @@
 			{:else}
 				<ImageIcon class="mb-2 h-8 w-8 text-muted-foreground" />
 				<span class="text-sm text-muted-foreground lg:hidden">Tap to upload image</span>
-				<span class="hidden text-sm text-muted-foreground lg:inline"
-					>Drop image or click to upload</span
-				>
+				<span class="hidden text-sm text-muted-foreground lg:inline">
+					Drop image or click to upload
+				</span>
 			{/if}
 		</button>
 	{/if}

@@ -9,13 +9,13 @@
 	import Server from '@lucide/svelte/icons/server';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Info from '@lucide/svelte/icons/info';
-	import ModalWrapper from '$lib/components/shared/modal-wrapper.svelte';
+	import ModalWrapper from '#lib/components/shared/modal-wrapper.svelte';
 	import {
 		isAnalyticsEnabled,
 		isAffiliateEnabled,
 		getContactEmail,
 		getDataController
-	} from '$lib/config/deployment';
+	} from '#lib/config/deployment.ts';
 
 	interface Props {
 		open: boolean;
@@ -202,9 +202,9 @@
 						{/if}
 						{#if contactEmail}
 							For privacy questions, contact
-							<a href="mailto:{contactEmail}" class="text-cyan-400 hover:underline"
-								>{contactEmail}</a
-							>.
+							<a href="mailto:{contactEmail}" class="text-cyan-400 hover:underline">
+								{contactEmail}
+							</a>.
 						{/if}
 					</p>
 				{:else}

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { solveLabelLayout } from '$lib/utils/label-constraint-solver';
-	import { enrichWithCoverageMetrics } from '$lib/utils/layout-metrics';
-	import { renderLabelToCanvas } from '$lib/utils/label-renderer';
-	import { formatPrimaryText } from '$lib/utils/label-formatter';
-	import type { SolverOutput } from '$lib/utils/label-constraint-solver';
-	import { standards } from '$lib/data/standards';
-	import type { ISODINStandard } from '$lib/data/standards';
+	import { solveLabelLayout } from '#lib/utils/label-constraint-solver.ts';
+	import { enrichWithCoverageMetrics } from '#lib/utils/layout-metrics.ts';
+	import { renderLabelToCanvas } from '#lib/utils/label-renderer.ts';
+	import { formatPrimaryText } from '#lib/utils/label-formatter.ts';
+	import type { SolverOutput } from '#lib/utils/label-constraint-solver.ts';
+	import { standards } from '#lib/data/standards.ts';
+	import type { ISODINStandard } from '#lib/data/standards.ts';
 
 	interface TestCase {
 		name: string;
@@ -756,46 +756,46 @@
 							</div>
 							<div class="tooltip-row">
 								<span>Primary Text:</span>
-								<span class="value"
-									>{(
+								<span class="value">
+									{(
 										(result.layout.metadata.breakdown.primaryText /
 											result.layout.metadata.printableArea) *
 										100
-									).toFixed(1)}%</span
-								>
+									).toFixed(1)}%
+								</span>
 							</div>
 							<div class="tooltip-row">
 								<span>Secondary Text:</span>
-								<span class="value"
-									>{(
+								<span class="value">
+									{(
 										(result.layout.metadata.breakdown.secondaryText /
 											result.layout.metadata.printableArea) *
 										100
-									).toFixed(1)}%</span
-								>
+									).toFixed(1)}%
+								</span>
 							</div>
 							{#if result.layout.metadata.breakdown.image > 0}
 								<div class="tooltip-row">
 									<span>Image:</span>
-									<span class="value"
-										>{(
+									<span class="value">
+										{(
 											(result.layout.metadata.breakdown.image /
 												result.layout.metadata.printableArea) *
 											100
-										).toFixed(1)}%</span
-									>
+										).toFixed(1)}%
+									</span>
 								</div>
 							{/if}
 							{#if result.layout.metadata.breakdown.qrCode > 0}
 								<div class="tooltip-row">
 									<span>QR Code:</span>
-									<span class="value"
-										>{(
+									<span class="value">
+										{(
 											(result.layout.metadata.breakdown.qrCode /
 												result.layout.metadata.printableArea) *
 											100
-										).toFixed(1)}%</span
-									>
+										).toFixed(1)}%
+									</span>
 								</div>
 							{/if}
 						</div>

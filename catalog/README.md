@@ -111,6 +111,12 @@ full-size sheet: the width here is a printer setting being tuned, and tying the
 rhythm to it collapsed 69 of 125 axes into a solid line when the pen went from
 0.2 to 0.3mm.
 
+**The axial view of `slotted_screw` draws the drive as the ISO 6410-3:2021 Table 1
+symbol**, not as the cut geometry: one thick 45 degree line for a slot, a small x
+for a cross recess sized by `drive_m`. The registry entry in `AXIAL_VIEWS`
+(`catalog/models/_registry.py`) selects the uncut part plus the symbol. The uncut
+countersunk rim is wider, so the DIN 963 view box grows by about 0.09mm per side.
+
 For scale: the legacy rasters this catalog replaces measured a median of 1.14
 printed dots, with 72 of 181 under a single dot. A uniform 2 dots was tried and
 rejected as too heavy for the detail — see the commits "set line widths in

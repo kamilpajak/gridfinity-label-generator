@@ -166,3 +166,156 @@ def test_build_renders_a_hex_nut_entry(tmp_path: Path):
     assert m["iso4032"]["svg"] == "iso4032.svg"
     assert m["iso4032"]["family"] == "hex_nut"
     assert len(m["iso4032"]["sha256"]) == 64
+
+
+def test_build_draws_the_drive_symbol_for_a_slotted_screw(tmp_path: Path):
+    import math
+    import re
+    import xml.etree.ElementTree as ET
+    from catalog.build_catalog import build
+
+    shape = {"head": "pan", "drive": "slot", "dk": 20.0, "k": 6.0, "length": 30.0,
+             "d_shank": 10.0, "drive_w": 2.5, "drive_t": 2.6}
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "slotted_screws.json").write_text(json.dumps({
+        "din85": {
+            "family": "slotted_screw",
+            "shape": shape,
+            "hardwareType": "screw",
+            "source": "DIN 85 (M10) — fixture",
+            "verified": False,
+            "designations": [{"system": "DIN", "code": "85"}],
+        }
+    }))
+    out = tmp_path / "out"
+
+    report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
+
+    assert report["ok"] == ["din85"]
+    root = ET.fromstring((out / "din85.svg").read_text())
+    visible = next(g for g in root.iter() if g.get("id") == "Visible")
+    r = shape["dk"] / 2 / math.sqrt(2)
+    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+    ends = []
+    for el in visible:
+        if el.tag.rsplit("}", 1)[-1] == "line":
+            ends.append([(float(el.get("x1")), float(el.get("y1"))),
+                         (float(el.get("x2")), float(el.get("y2")))])
+        elif el.tag.rsplit("}", 1)[-1] == "path":
+            for sub in re.split(r"(?=M)", el.get("d")):
+                pts = [(float(x), float(y)) for x, y in re.findall(rf"({num})[ ,]+({num})", sub)]
+                if pts:
+                    ends.append(pts)
+
+    def is_slot(pts):
+        return (len(pts) == 2
+                and math.dist(pts[0], (-r, -r)) < 1e-3 and math.dist(pts[1], (r, r)) < 1e-3)
+
+    assert sum(is_slot(p) for p in ends) == 1
+
+
+def test_build_draws_the_uncut_countersunk_rim_in_the_axial_view(tmp_path: Path):
+    import math
+    import re
+    import xml.etree.ElementTree as ET
+    from catalog.build_catalog import build
+
+    shape = {"head": "countersunk", "drive": "slot", "dk": 18.0, "k": 5.0, "length": 30.0,
+             "d_shank": 10.0, "drive_w": 2.5, "drive_t": 2.3}
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "slotted_screws.json").write_text(json.dumps({
+        "din963": {
+            "family": "slotted_screw",
+            "shape": shape,
+            "hardwareType": "screw",
+            "source": "DIN 963 (M10) — fixture",
+            "verified": False,
+            "designations": [{"system": "DIN", "code": "963"}],
+        }
+    }))
+    out = tmp_path / "out"
+
+    report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
+
+    assert report["ok"] == ["din963"]
+    root = ET.fromstring((out / "din963.svg").read_text())
+    visible = next(g for g in root.iter() if g.get("id") == "Visible")
+    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+    paths = []
+    for el in visible:
+        if el.tag.rsplit("}", 1)[-1] == "path":
+            for sub in re.split(r"(?=M)", el.get("d")):
+                pts = [(float(x), float(y)) for x, y in re.findall(rf"({num})[ ,]+({num})", sub)]
+                if pts:
+                    paths.append(pts)
+
+    def is_rim(pts):
+        return (math.dist(pts[0], pts[-1]) < 1e-3
+                and all(abs(math.hypot(x, y) - shape["dk"] / 2) < 0.01 for x, y in pts))
+
+    assert sum(is_rim(p) for p in paths) == 1
+
+
+def test_build_output_unchanged_for_family_without_axial_view(tmp_path: Path):
+    from catalog.build_catalog import build
+    from catalog.models._registry import build_part
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    shape = {"s": 18.0, "m": 10.8, "bore": 10.2}
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": shape,
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "verified": False,
+            "designations": [{"system": "ISO", "code": "4032"}],
+        }
+    }))
+    out = tmp_path / "out"
+    build(str(dims), str(out), str(tmp_path / "manifest.json"))
+
+    direct = tmp_path / "direct.svg"
+    render_two_views(build_part("hex_nut", shape), preset_for_hardware_type("nut"), str(direct))
+
+    assert (out / "iso4032.svg").read_bytes() == direct.read_bytes()
+
+
+def test_build_leaves_no_hidden_edge_in_the_slotted_screw_axial_view(tmp_path: Path):
+    import re
+    import xml.etree.ElementTree as ET
+    from catalog.build_catalog import build
+
+    shape = {"head": "pan", "drive": "slot", "dk": 20.0, "k": 6.0, "length": 30.0,
+             "d_shank": 10.0, "drive_w": 2.5, "drive_t": 2.6}
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "slotted_screws.json").write_text(json.dumps({
+        "din85": {
+            "family": "slotted_screw",
+            "shape": shape,
+            "hardwareType": "screw",
+            "source": "DIN 85 (M10) — fixture",
+            "verified": False,
+            "designations": [{"system": "DIN", "code": "85"}],
+        }
+    }))
+    out = tmp_path / "out"
+
+    report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
+
+    assert report["ok"] == ["din85"]
+    root = ET.fromstring((out / "din85.svg").read_text())
+    hidden = next(g for g in root.iter() if g.get("id") == "Hidden")
+    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+    xs_per_shape = [
+        [float(x) for x, _ in re.findall(rf"({num})[ ,]+({num})", el.get("d") or "")]
+        or [float(el.get("x1")), float(el.get("x2"))]
+        for el in hidden
+    ]
+    front_edge = shape["dk"] / 2 + 0.01
+    assert not [xs for xs in xs_per_shape if all(x <= front_edge for x in xs)]

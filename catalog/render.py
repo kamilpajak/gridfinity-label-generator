@@ -295,10 +295,23 @@ def _edges_bbox(edges):
     return xs_min, ys_min, xs_max, ys_max
 
 
-def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0) -> None:
-    v_front, h_front = part.project_to_viewport(
+def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
+                     front_part=None, front_symbols=(), front_hidden: bool = True) -> None:
+    """Project `part` into a front and a side view and write them as one SVG.
+
+    `front_part` replaces `part` for the front view only, and `front_symbols` adds
+    straight segments to it as ((x1, y1), (x2, y2)) pairs in front-view coordinates.
+    The pair implements the ISO 6410-3 Table 1 (simplified representation) of a screw drive:
+    the recess is not projected — it would cut the head outline open where it runs
+    off the rim — but drawn as a line at 45 degrees instead. Leave both alone and
+    the projection is unchanged. `front_hidden=False` drops the front view's hidden
+    edges, which Table 1 does not draw.
+    """
+    v_front, h_front = (front_part if front_part is not None else part).project_to_viewport(
         viewport_origin=preset.front_origin, viewport_up=preset.front_up
     )
+    if not front_hidden:
+        h_front = []
     v_side, h_side = part.project_to_viewport(
         viewport_origin=preset.side_origin, viewport_up=preset.side_up
     )
@@ -354,7 +367,11 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
         line_type=LineType.CONTINUOUS,  # the chain pattern is geometry, not a dasharray
     )
     chord_tolerance = max(geometry_width, geometry_height) * _CHORD_TOLERANCE_FRAC
-    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance), layer="Visible")
+    drive_symbols = [
+        Polyline((a[0], a[1], 0), (b[0], b[1], 0)) for a, b in front_symbols
+    ]
+    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance) + drive_symbols,
+                       layer="Visible")
     exporter.add_shape(_to_polylines(h_front + h_side, chord_tolerance), layer="Hidden")
     exporter.add_shape(centerlines, layer="Center")
     exporter.write(out_path)

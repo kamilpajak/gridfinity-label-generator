@@ -756,46 +756,46 @@
 							</div>
 							<div class="tooltip-row">
 								<span>Primary Text:</span>
-								<span class="value"
-									>{(
+								<span class="value">
+									{(
 										(result.layout.metadata.breakdown.primaryText /
 											result.layout.metadata.printableArea) *
 										100
-									).toFixed(1)}%</span
-								>
+									).toFixed(1)}%
+								</span>
 							</div>
 							<div class="tooltip-row">
 								<span>Secondary Text:</span>
-								<span class="value"
-									>{(
+								<span class="value">
+									{(
 										(result.layout.metadata.breakdown.secondaryText /
 											result.layout.metadata.printableArea) *
 										100
-									).toFixed(1)}%</span
-								>
+									).toFixed(1)}%
+								</span>
 							</div>
 							{#if result.layout.metadata.breakdown.image > 0}
 								<div class="tooltip-row">
 									<span>Image:</span>
-									<span class="value"
-										>{(
+									<span class="value">
+										{(
 											(result.layout.metadata.breakdown.image /
 												result.layout.metadata.printableArea) *
 											100
-										).toFixed(1)}%</span
-									>
+										).toFixed(1)}%
+									</span>
 								</div>
 							{/if}
 							{#if result.layout.metadata.breakdown.qrCode > 0}
 								<div class="tooltip-row">
 									<span>QR Code:</span>
-									<span class="value"
-										>{(
+									<span class="value">
+										{(
 											(result.layout.metadata.breakdown.qrCode /
 												result.layout.metadata.printableArea) *
 											100
-										).toFixed(1)}%</span
-									>
+										).toFixed(1)}%
+									</span>
 								</div>
 							{/if}
 						</div>

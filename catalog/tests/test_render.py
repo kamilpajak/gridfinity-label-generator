@@ -401,4 +401,4 @@ def test_axial_view_head_outline_is_one_closed_circle(tmp_path: Path, shape):
         and math.dist(pts[0], pts[-1]) < _END_TOLERANCE
         and all(abs(math.hypot(x, y) - radius) < _RADIUS_TOLERANCE for x, y in pts)
     ]
-    assert closed_circles
+    assert len(closed_circles) == 1

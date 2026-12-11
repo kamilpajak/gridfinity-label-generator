@@ -115,7 +115,10 @@ rhythm to it collapsed 69 of 125 axes into a solid line when the pen went from
 symbol**, not as the cut geometry: one thick 45 degree line for a slot, a small x
 for a cross recess sized by `drive_m`. The registry entry in `AXIAL_VIEWS`
 (`catalog/models/_registry.py`) selects the uncut part plus the symbol. The uncut
-countersunk rim is wider, so the DIN 963 view box grows by about 0.09mm per side.
+countersunk head reaches dk/2 only when uncut: the cut outline stopped short of it
+(x = -8.913 instead of -9.0), so the DIN 963 view box grows by about 0.09mm per side.
+Line weight and chord tolerance scale with the drawing size, so the DIN 963 line
+weights change by under 0.3% and one side-view hidden segment is re-simplified.
 
 For scale: the legacy rasters this catalog replaces measured a median of 1.14
 printed dots, with 72 of 181 under a single dot. A uniform 2 dots was tried and

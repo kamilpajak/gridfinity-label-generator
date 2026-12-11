@@ -109,7 +109,7 @@ def _drive_cutter(drive: str, dk: float, drive_w: float, drive_t: float,
 def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_shank: float,
                   drive_w: float, drive_t: float, crown_r: float | None = None,
                   raised_f: float | None = None, drive_m: float | None = None,
-                  tip_chamfer: float | None = None):
+                  tip_chamfer: float | None = None, cut_drive: bool = True):
     """Slotted / cross-recess machine screw: a shaped ``head`` of diameter ``dk`` and height ``k``
     over a smooth shank of diameter ``d_shank`` and ``length`` (optional lead ``tip_chamfer``), with
     a ``drive`` recess of width ``drive_w`` and depth ``drive_t`` cut into the head top. ``head`` is
@@ -117,6 +117,12 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     (flat cone frustum), or "raised" (cone + a ``raised_f`` spherical lens). ``drive`` is "slot"
     (one straight edge-to-edge slot) or "cross" (a representative tapered-pyramidal four-arm recess
     of overall span ``drive_m``). No through bore, no drawn thread.
+
+    ``cut_drive=False`` returns the same screw with the recess left uncut. It exists for the
+    axial view under ISO 6410-3 Table 1 (simplified representation), where the recess is not
+    projected but drawn as a symbol at 45 degrees: the head outline has to stay a whole circle,
+    which it cannot be once the recess has cut through the rim. The side view keeps the real
+    recess and so keeps ``cut_drive=True``.
     """
     for name, val in (("dk", dk), ("k", k), ("length", length), ("d_shank", d_shank),
                       ("drive_w", drive_w), ("drive_t", drive_t)):
@@ -163,7 +169,8 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     with BuildPart() as bp:
         add(head_solid)                                          # head z in [0, top_z]
         add(shank)                                               # shares the z=0 face -> fuses
-        add(cutter, mode=Mode.SUBTRACT)                          # slot / cross recess from the top
+        if cut_drive:
+            add(cutter, mode=Mode.SUBTRACT)                      # slot / cross recess from the top
     part = bp.part
     if part.volume <= 0:                                         # net guard (not is_valid -- sewn-shell)
         raise ValueError("slotted_screw: produced an empty solid")

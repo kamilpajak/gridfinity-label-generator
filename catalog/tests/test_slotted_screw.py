@@ -1,7 +1,9 @@
+import math
+
 import pytest
 from build123d import Box, Pos
 
-from catalog.models.slotted_screw import slotted_screw
+from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
 
 # Synthetic fixtures (NOT real standards). Head z in [0, k] (raised -> k+raised_f); shank z in
 # [-length, 0]. Slot: width drive_w in X, spans Y edge-to-edge (horizontal in the end view), depth
@@ -129,3 +131,31 @@ def test_slotted_screw_guards():
     with pytest.raises(ValueError):
         # CHEESE k=6; drive_t=5.95 leaves a 0.05 mm floor < _MIN_FLOOR_MM -> raises
         slotted_screw(**{**CHEESE, "drive_t": 5.95})   # floor below the minimum thickness
+
+
+def test_uncut_drive_keeps_the_slot_material():
+    cut, uncut = slotted_screw(**CHEESE), slotted_screw(**CHEESE, cut_drive=False)
+    assert uncut.volume > cut.volume
+    assert _solid_at(uncut, 0.0, 0.0, CHEESE["k"] - 0.5, probe=0.3)
+    assert not _solid_at(cut, 0.0, 0.0, CHEESE["k"] - 0.5, probe=0.3)
+
+
+def test_slot_symbol_is_one_45_degree_line_across_the_head():
+    _, segs = slotted_screw_axial_view(**CHEESE)
+    r = CHEESE["dk"] / 2 / math.sqrt(2)
+    assert len(segs) == 1
+    (x1, y1), (x2, y2) = segs[0]
+    assert [x1, y1, x2, y2] == pytest.approx([-r, -r, r, r], abs=1e-9)
+
+
+def test_cross_symbol_spans_the_recess_not_the_head():
+    _, segs = slotted_screw_axial_view(**CROSS)
+    assert len(segs) == 2
+    for (x1, y1), (x2, y2) in segs:
+        assert math.hypot(x2 - x1, y2 - y1) == pytest.approx(CROSS["drive_m"])
+    assert {round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180) for a, b in segs} == {45, 135}
+
+
+def test_cross_axial_view_without_drive_m_is_rejected():
+    with pytest.raises(ValueError):
+        slotted_screw_axial_view(**{**CROSS, "drive_m": None})

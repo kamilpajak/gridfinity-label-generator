@@ -103,11 +103,9 @@ def test_served_svgs_match_the_manifest():
     served = root / "static/images/standards"
 
     stale = []
-    for name in sorted({entry["svg"] for entry in standards.values()}):
-        path = served / name
-        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != next(
-            e["sha256"] for e in standards.values() if e["svg"] == name
-        ):
-            stale.append(name)
+    for key, entry in sorted(standards.items()):
+        path = served / entry["svg"]
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+            stale.append(key)
 
     assert stale == []

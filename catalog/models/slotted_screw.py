@@ -17,6 +17,8 @@ is derived, R = (r**2 + h**2) / (2h)). The cross recess is a REPRESENTATIVE tape
 default camera the front view is the head end view (slot/cross) and the side view is the
 horizontal head+shank elevation.
 """
+import math
+
 from build123d import (
     BuildPart, BuildSketch, Polygon, Rectangle, Sphere, Box, Plane, Axis, Align, Mode,
     Locations, add, revolve, loft,
@@ -29,6 +31,7 @@ _DRIVES = ("slot", "cross")
 _RECESS_EPS = 0.05           # drive cutter overshoot above the crown for a clean rim cut
 _CROSS_TAPER = 0.35          # cross floor arm-span as a fraction of the surface span (converging)
 _SLOT_OVERHANG = 2.0         # slot cutter length past the head diameter, so it spans edge-to-edge
+_SYMBOL_ANGLES_DEG = {"slot": (45.0,), "cross": (45.0, 135.0)}   # ISO 6410-3 Table 1
 _MIN_FLOOR_MM = 0.1          # minimum head metal left below the blind recess floor
 
 
@@ -177,3 +180,22 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     if len(part.solids()) != 1:                                  # head and shank must FUSE, not touch
         raise ValueError("slotted_screw: head and shank did not fuse into a single solid")
     return part
+
+
+def slotted_screw_axial_view(**shape):
+    """The uncut screw plus the drive symbol for the axial view (ISO 6410-3:2021 Table 1).
+
+    ``shape`` takes the ``slotted_screw`` keyword arguments. Returns ``(part, segments)``: the
+    screw built with ``cut_drive=False`` and the symbol as ((x1, y1), (x2, y2)) segments centred
+    on the head at (0, 0). A slot is one line across the head diameter; a cross is two lines
+    spanning ``drive_m``."""
+    drive, dk, drive_m = shape["drive"], shape["dk"], shape.get("drive_m")
+    if drive == "cross" and (drive_m is None or drive_m <= 0):
+        raise ValueError(f"slotted_screw_axial_view: cross drive needs drive_m > 0, got {drive_m}")
+    part = slotted_screw(**{**shape, "cut_drive": False})
+    half = (drive_m if drive == "cross" else dk) / 2.0
+    segments = []
+    for angle in _SYMBOL_ANGLES_DEG[drive]:
+        dx, dy = half * math.cos(math.radians(angle)), half * math.sin(math.radians(angle))
+        segments.append(((-dx, -dy), (dx, dy)))
+    return part, tuple(segments)

@@ -23,7 +23,7 @@ from catalog.models.retaining_ring import retaining_ring
 from catalog.models.hex_bolt import hex_bolt
 from catalog.models.socket_screw import socket_screw
 from catalog.models.set_screw import set_screw
-from catalog.models.slotted_screw import slotted_screw
+from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
 from catalog.models.stud import stud
 from catalog.models.carriage_bolt import carriage_bolt
 from catalog.models.prism_head_bolt import prism_head_bolt
@@ -90,3 +90,12 @@ def build_part(family: str, shape: dict):
     if family not in KNOWN_FAMILIES:
         raise ValueError(f"unknown family '{family}'")
     return KNOWN_FAMILIES[family](**shape)
+
+
+AXIAL_VIEWS = {"slotted_screw": slotted_screw_axial_view}
+
+
+def axial_view(family: str, shape: dict):
+    """(uncut part, drive-symbol segments) for the family's axial view, or None."""
+    builder = AXIAL_VIEWS.get(family)
+    return builder(**shape) if builder else None

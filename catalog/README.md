@@ -11,7 +11,8 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
 1. Add or edit its entry in `catalog/dimensions/<hardwareType>.json`
    (`family`, `shape` params, `hardwareType`, `source` citation, `designations`).
 2. Point `family` at a generator in `catalog/models/_registry.py`
-   (add a new generator only for a genuinely new shape family).
+   (add a new generator only for a genuinely new shape family, and add that family to
+   `THREADED_FAMILIES` or `UNTHREADED_FAMILIES`).
 3. Generate + QA (all commands run in the pinned container via `./catalog/run`):
    - `./catalog/run pytest catalog/tests -v`
    - `./catalog/run python -m catalog.build_catalog`
@@ -39,8 +40,8 @@ reviewed operation — never silent CI.
 Each manifest entry carries `ready`: whether its drawing is fit for the generated set the
 app will offer. The flag comes from the entry's family in `catalog/models/_registry.py`:
 
-- A family listed in `THREADED_FAMILIES` is threaded; every other family is unthreaded.
-  A test names the unthreaded families and fails when a family is in neither group.
+- Every family is in exactly one of `THREADED_FAMILIES` and `UNTHREADED_FAMILIES`. The
+  build fails every entry of a family that is in neither, so it gets no manifest entry.
 - An unthreaded family is ready.
 - A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
   family there only when both of its views follow ISO 6410-3 Table 1. The set is empty

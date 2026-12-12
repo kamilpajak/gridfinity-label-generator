@@ -1,28 +1,13 @@
 import pytest
 
-EXPECTED_UNTHREADED = frozenset({
-    "countersunk_toothed_washer",
-    "curved_washer",
-    "flat_washer",
-    "helical_spring_washer",
-    "retaining_ring",
-    "spherical_seating_washer",
-    "spring_washer",
-    "square_hole_washer",
-    "square_washer",
-    "tab_washer",
-    "toothed_lock_washer",
-    "toothed_lock_washer_internal",
-    "wave_washer",
-    "wedge_lock_washer",
-})
-
 
 def test_every_family_is_classified():
-    from catalog.models._registry import KNOWN_FAMILIES, THREADED_FAMILIES
+    from catalog.models._registry import (
+        KNOWN_FAMILIES, THREADED_FAMILIES, UNTHREADED_FAMILIES,
+    )
 
-    assert THREADED_FAMILIES.isdisjoint(EXPECTED_UNTHREADED)
-    assert set(KNOWN_FAMILIES) == THREADED_FAMILIES | EXPECTED_UNTHREADED
+    assert THREADED_FAMILIES.isdisjoint(UNTHREADED_FAMILIES)
+    assert set(KNOWN_FAMILIES) == THREADED_FAMILIES | UNTHREADED_FAMILIES
 
 
 def test_ready_threaded_families_are_threaded():
@@ -40,3 +25,12 @@ def test_is_ready():
     assert is_ready("slotted_screw") is False
     with pytest.raises(ValueError):
         is_ready("no_such_family")
+
+
+def test_is_ready_rejects_a_family_nobody_classified(monkeypatch):
+    from catalog.models import _registry
+
+    monkeypatch.setitem(_registry.KNOWN_FAMILIES, "threaded_rod", _registry.KNOWN_FAMILIES["stud"])
+
+    with pytest.raises(ValueError, match="threaded_rod"):
+        _registry.is_ready("threaded_rod")

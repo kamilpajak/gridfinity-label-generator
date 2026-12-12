@@ -219,6 +219,33 @@ def test_alias_of_a_threaded_base_is_not_ready(tmp_path: Path):
     assert json.loads(manifest.read_text())["standards"]["iso8673"]["ready"] is False
 
 
+def test_unclassified_family_fails_and_leaves_no_drawing(tmp_path: Path, monkeypatch):
+    from catalog.build_catalog import build
+    from catalog.models import _registry
+
+    monkeypatch.setitem(_registry.KNOWN_FAMILIES, "plain_disc", _registry.KNOWN_FAMILIES["flat_washer"])
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din9999": {
+            "family": "plain_disc",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "fixture",
+            "designations": [{"system": "DIN", "code": "9999"}],
+        }
+    }))
+    out = tmp_path / "out"
+    manifest = tmp_path / "manifest.json"
+
+    report = build(str(dims), str(out), str(manifest))
+
+    assert [failure["id"] for failure in report["failed"]] == ["din9999"]
+    assert "plain_disc" in report["failed"][0]["reason"]
+    assert json.loads(manifest.read_text())["standards"] == {}
+    assert not (out / "din9999.svg").exists()
+
+
 def test_alias_to_missing_base_is_reported(tmp_path: Path):
     from catalog.build_catalog import build
 

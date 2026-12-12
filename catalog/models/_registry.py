@@ -125,6 +125,23 @@ THREADED_FAMILIES: frozenset[str] = frozenset({
     "wing_screw",
 })
 
+UNTHREADED_FAMILIES: frozenset[str] = frozenset({
+    "countersunk_toothed_washer",
+    "curved_washer",
+    "flat_washer",
+    "helical_spring_washer",
+    "retaining_ring",
+    "spherical_seating_washer",
+    "spring_washer",
+    "square_hole_washer",
+    "square_washer",
+    "tab_washer",
+    "toothed_lock_washer",
+    "toothed_lock_washer_internal",
+    "wave_washer",
+    "wedge_lock_washer",
+})
+
 # A threaded family belongs here once both of its views follow ISO 6410-3 Table 1.
 READY_THREADED_FAMILIES: frozenset[str] = frozenset()
 
@@ -133,7 +150,13 @@ def is_ready(family: str) -> bool:
     """Whether the family's drawings are fit for the generated set."""
     if family not in KNOWN_FAMILIES:
         raise ValueError(f"unknown family '{family}'")
-    return family not in THREADED_FAMILIES or family in READY_THREADED_FAMILIES
+    if family in UNTHREADED_FAMILIES:
+        return True
+    if family in THREADED_FAMILIES:
+        return family in READY_THREADED_FAMILIES
+    raise ValueError(
+        f"family '{family}' is in neither THREADED_FAMILIES nor UNTHREADED_FAMILIES"
+    )
 
 
 AXIAL_VIEWS = {"slotted_screw": slotted_screw_axial_view}

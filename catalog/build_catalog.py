@@ -45,6 +45,7 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             report["failed"].append({"id": sid, "reason": "; ".join(problems)})
             continue
         try:
+            ready = is_ready(entry["family"])
             part = build_part(entry["family"], entry["shape"])
             svg_path = out / f"{sid}.svg"
             axial = axial_view(entry["family"], entry["shape"])
@@ -60,7 +61,7 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
                 "sha256": sha,
                 "source": entry["source"],
                 "family": entry["family"],
-                "ready": is_ready(entry["family"]),
+                "ready": ready,
             }
             report["ok"].append(sid)
         except Exception as exc:  # per-standard failure must not abort the batch

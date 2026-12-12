@@ -48,7 +48,9 @@ app will offer. The flag comes from the entry's family in `catalog/models/_regis
   today: the slotted screws follow Table 1 in the head view only.
 - An alias entry takes `ready` from its base drawing.
 
-`build_catalog` writes the flag, so rebuild the catalog after changing either set.
+`build_catalog` writes the flag, so rebuild the catalog after changing either set. Also add
+a newly ready family to `READY_FAMILIES` in `src/lib/data/catalog-drawings.test.ts`: CI runs
+no catalog pytest, so that list is what checks the committed flags there.
 
 ## Known scope / follow-ups
 

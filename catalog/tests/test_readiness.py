@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 
@@ -34,3 +37,17 @@ def test_is_ready_rejects_a_family_nobody_classified(monkeypatch):
 
     with pytest.raises(ValueError, match="threaded_rod"):
         _registry.is_ready("threaded_rod")
+
+
+def test_committed_manifest_matches_the_registry():
+    from catalog.models._registry import is_ready
+
+    root = Path(__file__).resolve().parents[2]
+    standards = json.loads((root / "catalog/out/manifest.json").read_text())["standards"]
+
+    stale = [
+        key for key, entry in sorted(standards.items())
+        if entry["ready"] is not is_ready(entry["family"])
+    ]
+
+    assert stale == []

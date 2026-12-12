@@ -14,6 +14,7 @@ import { standards as shippedStandards } from './standards';
 interface ManifestEntry {
 	svg: string;
 	sha256: string;
+	family: string;
 	ready: boolean;
 }
 
@@ -22,6 +23,24 @@ const DIMENSIONS_DIR = join(process.cwd(), 'catalog', 'dimensions');
 const SERVED_DIR = join(process.cwd(), 'static', 'images', 'standards');
 const STATIC_DIR = join(process.cwd(), 'static');
 const IMAGE_MAPPINGS_PATH = join(process.cwd(), 'data', 'image-mappings.json');
+
+// Hand copy of what `catalog/models/_registry.py` makes ready: CI runs no catalog pytest.
+// Extend it in the change that adds a family to READY_THREADED_FAMILIES there.
+const READY_FAMILIES = new Set([
+	'countersunk_toothed_washer',
+	'curved_washer',
+	'flat_washer',
+	'helical_spring_washer',
+	'retaining_ring',
+	'spherical_seating_washer',
+	'square_hole_washer',
+	'square_washer',
+	'tab_washer',
+	'toothed_lock_washer',
+	'toothed_lock_washer_internal',
+	'wave_washer',
+	'wedge_lock_washer'
+]);
 
 const manifest: Record<string, ManifestEntry> = JSON.parse(
 	readFileSync(join(CATALOG_OUT_DIR, 'manifest.json'), 'utf8')
@@ -66,13 +85,19 @@ describe('generated drawings served by the app', () => {
 		expect(staleEntries(CATALOG_OUT_DIR)).toEqual([]);
 	});
 
-	it('marks every manifest entry as ready or not', () => {
-		const unmarked = Object.entries(manifest)
-			.filter(([, entry]) => typeof entry.ready !== 'boolean')
-			.map(([id]) => id);
+	it('marks exactly the entries of the ready families as ready', () => {
+		const wrong = Object.entries(manifest)
+			.filter(([, entry]) => entry.ready !== READY_FAMILIES.has(entry.family))
+			.map(([id, entry]) => `${id} (${entry.family}): ${entry.ready}`);
 
 		expect(Object.keys(manifest).length).toBeGreaterThan(0);
-		expect(unmarked).toEqual([]);
+		expect(wrong).toEqual([]);
+	});
+
+	it('has a drawing for every family it expects to be ready', () => {
+		const drawn = new Set(Object.values(manifest).map((entry) => entry.family));
+
+		expect([...READY_FAMILIES].filter((family) => !drawn.has(family))).toEqual([]);
 	});
 });
 

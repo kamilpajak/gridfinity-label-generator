@@ -219,6 +219,37 @@ def test_alias_of_a_threaded_base_is_not_ready(tmp_path: Path):
     assert json.loads(manifest.read_text())["standards"]["iso8673"]["ready"] is False
 
 
+def test_ready_threaded_family_marks_its_base_and_alias_ready(tmp_path: Path, monkeypatch):
+    from catalog.build_catalog import build
+    from catalog.models import _registry
+
+    monkeypatch.setattr(_registry, "READY_THREADED_FAMILIES", frozenset({"hex_nut"}))
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": {"s": 18.0, "m": 10.8, "bore": 10.2},
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "designations": [{"system": "ISO", "code": "4032"}],
+        },
+        "iso8673": {
+            "alias_of": "iso4032",
+            "hardwareType": "nut",
+            "source": "ISO 8673 (fine-pitch variant of ISO 4032; identical geometry)",
+            "designations": [{"system": "ISO", "code": "8673"}],
+        },
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    standards = json.loads(manifest.read_text())["standards"]
+    assert standards["iso4032"]["ready"] is True
+    assert standards["iso8673"]["ready"] is True
+
+
 def test_unclassified_family_fails_and_leaves_no_drawing(tmp_path: Path, monkeypatch):
     from catalog.build_catalog import build
     from catalog.models import _registry

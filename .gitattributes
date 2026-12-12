@@ -1,0 +1,2 @@
+# The catalog manifest pins each drawing by sha256, so a CRLF checkout would fail the guard.
+*.svg text eol=lf

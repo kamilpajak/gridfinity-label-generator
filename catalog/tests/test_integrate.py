@@ -1,98 +1,115 @@
 import json
+import os
 from pathlib import Path
 
+import pytest
 
-def test_integrate_copies_svg_and_repoints_mapping(tmp_path: Path):
+# A rewrite inside the same clock tick as the first copy would keep the mtime and go unseen.
+LONG_AGO_NS = 1_000_000_000 * 10**9
+
+
+def _write_manifest(tmp_path: Path, standards: dict) -> Path:
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"standards": standards}))
+    return manifest
+
+
+def _snapshot(directory: Path) -> dict:
+    return {
+        str(path.relative_to(directory)): path.read_bytes()
+        for path in sorted(directory.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_integrate_copies_each_listed_drawing_once(tmp_path: Path):
     from catalog.integrate import apply
 
     out = tmp_path / "out"; out.mkdir()
     (out / "din125.svg").write_text("<svg/>")
-    manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({"standards": {"din125": {"svg": "din125.svg"}}}))
-    static_dir = tmp_path / "static"; static_dir.mkdir()
-    mappings = tmp_path / "image-mappings.json"
-    mappings.write_text(json.dumps({
-        "din125": {"image": "/images/standards/din_125.png", "hardwareType": "washer"}
-    }))
+    manifest = _write_manifest(tmp_path, {
+        "din125": {"svg": "din125.svg"},
+        "din125p": {"svg": "din125.svg", "alias_of": "din125"},
+    })
+    static_dir = tmp_path / "static"
 
-    changed = apply(str(manifest), str(out), str(static_dir), str(mappings))
+    result = apply(str(manifest), str(out), str(static_dir))
 
-    assert changed == ["din125"]
-    assert (static_dir / "din125.svg").exists()
-    updated = json.loads(mappings.read_text())
-    assert updated["din125"]["image"] == "/images/standards/din125.svg"
-    assert updated["din125"]["hardwareType"] == "washer"  # preserved
+    assert result == {"copied": ["din125.svg"], "removed": []}
+    assert _snapshot(static_dir) == {"din125.svg": b"<svg/>"}
 
 
-def test_integrate_creates_entry_with_hardware_type_from_family(tmp_path: Path):
+def test_integrate_reports_nothing_when_static_is_in_sync(tmp_path: Path):
     from catalog.integrate import apply
 
     out = tmp_path / "out"; out.mkdir()
-    (out / "iso4026.svg").write_text("<svg/>")
-    manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({
-        "standards": {"iso4026": {"svg": "iso4026.svg", "family": "set_screw"}}
-    }))
+    (out / "din125.svg").write_text("<svg/>")
+    manifest = _write_manifest(tmp_path, {"din125": {"svg": "din125.svg"}})
+    static_dir = tmp_path / "static"
+    apply(str(manifest), str(out), str(static_dir))
+    os.utime(static_dir / "din125.svg", ns=(LONG_AGO_NS, LONG_AGO_NS))
+
+    result = apply(str(manifest), str(out), str(static_dir))
+
+    assert result == {"copied": [], "removed": []}
+    assert (static_dir / "din125.svg").stat().st_mtime_ns == LONG_AGO_NS
+
+
+def test_integrate_rewrites_a_served_drawing_that_differs(tmp_path: Path):
+    from catalog.integrate import apply
+
+    out = tmp_path / "out"; out.mkdir()
+    (out / "din125.svg").write_text("<svg>new</svg>")
+    manifest = _write_manifest(tmp_path, {"din125": {"svg": "din125.svg"}})
     static_dir = tmp_path / "static"; static_dir.mkdir()
-    mappings = tmp_path / "image-mappings.json"
-    mappings.write_text(json.dumps({}))
+    (static_dir / "din125.svg").write_text("<svg>old</svg>")
 
-    changed = apply(str(manifest), str(out), str(static_dir), str(mappings))
+    result = apply(str(manifest), str(out), str(static_dir))
 
-    assert changed == ["iso4026"]
-    updated = json.loads(mappings.read_text())
-    assert updated["iso4026"] == {
-        "image": "/images/standards/iso4026.svg",
-        "hardwareType": "screw",
+    assert result == {"copied": ["din125.svg"], "removed": []}
+    assert (static_dir / "din125.svg").read_text() == "<svg>new</svg>"
+
+
+def test_integrate_removes_an_unlisted_svg_but_no_other_file(tmp_path: Path):
+    from catalog.integrate import apply
+
+    out = tmp_path / "out"; out.mkdir()
+    (out / "din125.svg").write_text("<svg/>")
+    manifest = _write_manifest(tmp_path, {"din125": {"svg": "din125.svg"}})
+    static_dir = tmp_path / "static"; static_dir.mkdir()
+    (static_dir / "stale.svg").write_text("<svg>stale</svg>")
+    (static_dir / "din_125.png").write_bytes(b"\x89PNG")
+    (static_dir / "nested").mkdir()
+    (static_dir / "nested" / "kept.svg").write_text("<svg>kept</svg>")
+
+    result = apply(str(manifest), str(out), str(static_dir))
+
+    assert result == {"copied": ["din125.svg"], "removed": ["stale.svg"]}
+    assert _snapshot(static_dir) == {
+        "din125.svg": b"<svg/>",
+        "din_125.png": b"\x89PNG",
+        "nested/kept.svg": b"<svg>kept</svg>",
     }
 
 
-def test_integrate_rejects_new_entry_with_unknown_family(tmp_path: Path):
-    import pytest
-
+def test_integrate_touches_nothing_when_a_source_svg_is_missing(tmp_path: Path):
     from catalog.integrate import apply
 
     out = tmp_path / "out"; out.mkdir()
-    (out / "din999.svg").write_text("<svg/>")
-    manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({
-        "standards": {"din999": {"svg": "din999.svg", "family": "mystery"}}
-    }))
+    (out / "din125.svg").write_text("<svg>new</svg>")
+    manifest = _write_manifest(tmp_path, {
+        "din125": {"svg": "din125.svg"},
+        "din999": {"svg": "din999.svg"},
+    })
     static_dir = tmp_path / "static"; static_dir.mkdir()
-    mappings = tmp_path / "image-mappings.json"
-    mappings.write_text(json.dumps({}))
+    (static_dir / "din125.svg").write_text("<svg>old</svg>")
+    (static_dir / "stale.svg").write_text("<svg>stale</svg>")
+    before = _snapshot(static_dir)
 
-    with pytest.raises(KeyError, match="din999"):
-        apply(str(manifest), str(out), str(static_dir), str(mappings))
+    with pytest.raises(FileNotFoundError, match="din999"):
+        apply(str(manifest), str(out), str(static_dir))
 
-
-def test_integrate_touches_nothing_when_one_standard_is_rejected(tmp_path: Path):
-    # A rejected standard used to abort mid-loop, after the ones before it had
-    # already been copied: static/ then held drawings that image-mappings.json
-    # knew nothing about, with nothing recording the mismatch.
-    import pytest
-
-    from catalog.integrate import apply
-
-    out = tmp_path / "out"; out.mkdir()
-    (out / "iso4026.svg").write_text("<svg/>")
-    (out / "din999.svg").write_text("<svg/>")
-    manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({
-        "standards": {
-            "iso4026": {"svg": "iso4026.svg", "family": "set_screw"},
-            "din999": {"svg": "din999.svg", "family": "mystery"},
-        }
-    }))
-    static_dir = tmp_path / "static"; static_dir.mkdir()
-    mappings = tmp_path / "image-mappings.json"
-    mappings.write_text(json.dumps({}))
-
-    with pytest.raises(KeyError, match="din999"):
-        apply(str(manifest), str(out), str(static_dir), str(mappings))
-
-    assert list(static_dir.iterdir()) == []
-    assert json.loads(mappings.read_text()) == {}
+    assert _snapshot(static_dir) == before
 
 
 def test_served_svgs_match_the_manifest():

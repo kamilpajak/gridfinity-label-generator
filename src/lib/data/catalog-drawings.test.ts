@@ -87,7 +87,8 @@ describe('generated drawings stay out of the labels', () => {
 		expect(shadowed).toEqual([]);
 	});
 
-	// `python -m catalog.integrate` repoints these; `pnpm standards:build` would then ship them.
+	// Nothing in the catalog tooling writes this file any more. The test stays as the guard:
+	// `pnpm standards:build` would ship an SVG that reached it.
 	it('has no SVG in the image mappings the standards are built from', () => {
 		const mappings: Record<string, { image?: string }> = JSON.parse(
 			readFileSync(IMAGE_MAPPINGS_PATH, 'utf8')

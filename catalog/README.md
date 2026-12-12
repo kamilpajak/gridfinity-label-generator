@@ -3,14 +3,8 @@
 Generates the 2D SVG technical drawings shipped in `static/images/standards/`.
 The app and `pnpm build` do NOT run this — outputs are committed files.
 
-> **Status on `master`:** the app does not show these drawings yet; it still serves the
-> legacy PNGs. The integration steps below (step 4 onward, "App integration is live",
-> `scripts/catalog-repoint-standards.mjs`, `data/legacy-image-mappings.json`) describe
-> the superseded PR #142 and are being replaced. Do **not** run `catalog.integrate` here:
-> it repoints 228 `image` fields of `data/image-mappings.json` at the SVGs and adds 19
-> entries, and `pnpm standards:build` would then ship them. A unit test
-> (`src/lib/data/catalog-drawings.test.ts`) fails if that file gains an SVG. Plan:
-> `docs/superpowers/specs/2026-12-12-drawing-style-toggle-roadmap.md`.
+> **Status:** the app does not show these drawings yet; it serves the legacy PNGs.
+> The plan for switching is `docs/superpowers/specs/2026-12-12-drawing-style-toggle-roadmap.md`.
 
 ## Add / fix a standard
 
@@ -20,20 +14,13 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    (add a new generator only for a genuinely new shape family).
 3. Generate + QA (all commands run in the pinned container via `./catalog/run`):
    - `./catalog/run pytest catalog/tests -v`
-   - `./catalog/run python catalog/build_catalog.py`
+   - `./catalog/run python -m catalog.build_catalog`
    - `./catalog/run python catalog/qa/coverage.py`
    - `./catalog/run python catalog/qa/contact_sheet.py` (review the HTML)
-4. Integrate the SVGs into the app (**not on `master` yet — see the note at the top**):
-   - `./catalog/run python -m catalog.integrate` — copies the SVGs into
-     `static/images/standards/` and repoints `data/image-mappings.json`
-     (new mapping entries get their `hardwareType` from `FAMILY_TO_HARDWARE_TYPE`;
-     the dict is a deliberate whitelist — it raises for an unlisted family, so
-     extend it explicitly when a new family first produces a brand-new mapping key).
-   - `node scripts/catalog-repoint-standards.mjs` — the **surgical**
-     `standards-generated.ts` update: repoints (or inserts) the `image` field for
-     every shipped standard whose id is a manifest key. Touches nothing else.
-5. Commit the new SVG(s), `image-mappings.json`, the surgical
-   `standards-generated.ts` image edits, and `manifest.json`.
+4. Sync the served drawings: `./catalog/run python -m catalog.integrate`. It only copies
+   the drawings into `static/images/standards/` and removes the SVGs there that the
+   manifest no longer lists. It changes no other file and prints `copied N, removed M`.
+5. Commit the SVG(s) and `manifest.json`.
 
 > **Do NOT run `pnpm standards:build` to integrate.** That command regenerates the
 > whole `standards-generated.ts` from the maintainer pipeline and **requires the local
@@ -47,44 +34,22 @@ Determinism: versions are pinned in `requirements.txt` / `requirements.lock` and
 recorded in `manifest.json`. Regenerating the whole catalog is a deliberate,
 reviewed operation — never silent CI.
 
+## Readiness
+
+Each manifest entry carries `ready`: whether its drawing is fit for the generated set the
+app will offer. The flag comes from the entry's family in `catalog/models/_registry.py`:
+
+- A family listed in `THREADED_FAMILIES` is threaded; every other family is unthreaded.
+  A test names the unthreaded families and fails when a family is in neither group.
+- An unthreaded family is ready.
+- A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
+  family there only when both of its views follow ISO 6410-3 Table 1. The set is empty
+  today: the slotted screws follow Table 1 in the head view only.
+- An alias entry takes `ready` from its base drawing.
+
+`build_catalog` writes the flag, so rebuild the catalog after changing either set.
+
 ## Known scope / follow-ups
-
-**App integration is live.** Every manifest key is integrated: the SVGs are
-copied into `static/images/standards/`, `data/image-mappings.json` points at
-them, and `scripts/catalog-repoint-standards.mjs` keeps the shipped
-`standards-generated.ts` in sync (117 shipped standards render an SVG). The
-label renderer loads `.svg` standard images directly — the old png→svg
-"priority" upgrade path (`AVAILABLE_SVGS`) is no longer load-bearing.
-
-The repoint script has a second pass for shipped standards with no manifest key
-of their own whose legacy png already showed another standard's drawing. Those
-are an explicit allowlist (`BRIDGES`), not a filename rule: matching by filename
-let any png whose name collided with a manifest key be bridged without anyone
-deciding to, and two of the eight it picked up are approximations inherited from
-the legacy dataset — `iso14583` draws a hexalobular drive as a cross recess and
-`din562` draws a thin square nut at DIN 557's full height. Neither is introduced
-here; both keep exactly what the raster already showed, and a correct drawing
-would need its own catalog entry. `iso7090`, `iso8678` and `iso4162` are milder
-cases of the same thing (chamfer, head diameter, flange series), noted in the
-list. The script writes the bridges into `data/image-mappings.json` as well,
-because `integrate.py` never sees those ids, and it fails if the two files
-disagree about any standard — left unchecked they did, and regenerating the
-dataset from the mappings would have silently undone every bridge. Still deferred
-at the data level: the 18 `image-mappings.json` keys that are not manifest keys
-and still point at legacy pngs (mostly unshipped ids); repointing those is a
-per-key visual-equivalence decision for the contact sheet.
-
-`integrate.py` is all-or-nothing. It resolves every standard first — missing
-drawing, unmapped family — and only touches the filesystem once nothing can
-fail, then replaces `image-mappings.json` through a temporary file. Checking
-inside the copy loop meant a rejected standard left the drawings before it
-already copied while the mappings were never written.
-
-`data/legacy-image-mappings.json` is a **frozen** snapshot of the standard →
-raster mapping as it shipped before vectorization. `/dev/asset-compare` reads
-its legacy column from that file, because `integrate.py` repoints the live
-`data/image-mappings.json` at the generated SVGs — comparing against the live
-file would show each drawing next to itself. Never regenerate the snapshot.
 
 **Line style is a target on the paper, not a width in drawing units**
 (`catalog/render.py`). The app scales every drawing into an image slot on the

@@ -102,7 +102,8 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
         }
         report["ok"].append(sid)
 
-    Path(manifest_path).write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    # Tabs and a final newline are what Prettier writes, so a rebuild leaves no format diff.
+    Path(manifest_path).write_text(json.dumps(manifest, indent="\t", sort_keys=True) + "\n")
     return report
 
 

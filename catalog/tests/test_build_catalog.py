@@ -219,6 +219,29 @@ def test_alias_of_a_threaded_base_is_not_ready(tmp_path: Path):
     assert json.loads(manifest.read_text())["standards"]["iso8673"]["ready"] is False
 
 
+def test_manifest_is_written_in_the_committed_format(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din125": {
+            "family": "flat_washer",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "DIN 125-1:2011 (M12)",
+            "designations": [{"system": "DIN", "code": "125"}],
+        }
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    text = manifest.read_text()
+    assert text.startswith('{\n\t"standards": {\n\t\t"din125": {\n')
+    assert text.endswith("\n}\n")
+
+
 def test_ready_threaded_family_marks_its_base_and_alias_ready(tmp_path: Path, monkeypatch):
     from catalog.build_catalog import build
     from catalog.models import _registry

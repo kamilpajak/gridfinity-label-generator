@@ -14,6 +14,7 @@ import { standards as shippedStandards } from './standards';
 interface ManifestEntry {
 	svg: string;
 	sha256: string;
+	ready: boolean;
 }
 
 const CATALOG_OUT_DIR = join(process.cwd(), 'catalog', 'out');
@@ -63,6 +64,15 @@ describe('generated drawings served by the app', () => {
 
 	it('keeps the catalog build output byte-identical to the manifest', () => {
 		expect(staleEntries(CATALOG_OUT_DIR)).toEqual([]);
+	});
+
+	it('marks every manifest entry as ready or not', () => {
+		const unmarked = Object.entries(manifest)
+			.filter(([, entry]) => typeof entry.ready !== 'boolean')
+			.map(([id]) => id);
+
+		expect(Object.keys(manifest).length).toBeGreaterThan(0);
+		expect(unmarked).toEqual([]);
 	});
 });
 

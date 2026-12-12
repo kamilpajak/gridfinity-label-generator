@@ -5,7 +5,7 @@ from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 
 from catalog.schema import validate_entry
-from catalog.models._registry import build_part, axial_view
+from catalog.models._registry import build_part, axial_view, is_ready
 from catalog.render import render_two_views, preset_for_hardware_type
 
 
@@ -45,6 +45,7 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             report["failed"].append({"id": sid, "reason": "; ".join(problems)})
             continue
         try:
+            ready = is_ready(entry["family"])
             part = build_part(entry["family"], entry["shape"])
             svg_path = out / f"{sid}.svg"
             axial = axial_view(entry["family"], entry["shape"])
@@ -60,6 +61,7 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
                 "sha256": sha,
                 "source": entry["source"],
                 "family": entry["family"],
+                "ready": ready,
             }
             report["ok"].append(sid)
         except Exception as exc:  # per-standard failure must not abort the batch
@@ -95,11 +97,13 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             "sha256": base["sha256"],
             "source": entry["source"],
             "family": base["family"],
+            "ready": base["ready"],
             "alias_of": target,
         }
         report["ok"].append(sid)
 
-    Path(manifest_path).write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    # Tabs and a final newline are what Prettier writes, so a rebuild leaves no format diff.
+    Path(manifest_path).write_text(json.dumps(manifest, indent="\t", sort_keys=True) + "\n")
     return report
 
 

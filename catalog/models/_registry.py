@@ -92,6 +92,73 @@ def build_part(family: str, shape: dict):
     return KNOWN_FAMILIES[family](**shape)
 
 
+THREADED_FAMILIES: frozenset[str] = frozenset({
+    "cap_nut",
+    "carriage_bolt",
+    "castle_nut",
+    "collar_nut",
+    "cross_hole_nut",
+    "eye_bolt",
+    "flange_nut",
+    "hex_bolt",
+    "hex_flange_bolt",
+    "hex_nut",
+    "knurled_nut",
+    "knurled_screw",
+    "knurled_screw_high",
+    "lock_nut",
+    "nib_bolt",
+    "prism_head_bolt",
+    "set_screw",
+    "shoulder_screw",
+    "slotted_face_nut",
+    "slotted_round_nut",
+    "slotted_screw",
+    "socket_screw",
+    "square_head_bolt",
+    "square_nut",
+    "stud",
+    "t_head_bolt",
+    "tslot_nut",
+    "turnbuckle_nut",
+    "wing_nut",
+    "wing_screw",
+})
+
+UNTHREADED_FAMILIES: frozenset[str] = frozenset({
+    "countersunk_toothed_washer",
+    "curved_washer",
+    "flat_washer",
+    "helical_spring_washer",
+    "retaining_ring",
+    "spherical_seating_washer",
+    "spring_washer",
+    "square_hole_washer",
+    "square_washer",
+    "tab_washer",
+    "toothed_lock_washer",
+    "toothed_lock_washer_internal",
+    "wave_washer",
+    "wedge_lock_washer",
+})
+
+# A threaded family belongs here once both of its views follow ISO 6410-3 Table 1.
+READY_THREADED_FAMILIES: frozenset[str] = frozenset()
+
+
+def is_ready(family: str) -> bool:
+    """Whether the family's drawings are fit for the generated set."""
+    if family not in KNOWN_FAMILIES:
+        raise ValueError(f"unknown family '{family}'")
+    if family in UNTHREADED_FAMILIES:
+        return True
+    if family in THREADED_FAMILIES:
+        return family in READY_THREADED_FAMILIES
+    raise ValueError(
+        f"family '{family}' is in neither THREADED_FAMILIES nor UNTHREADED_FAMILIES"
+    )
+
+
 AXIAL_VIEWS = {"slotted_screw": slotted_screw_axial_view}
 
 

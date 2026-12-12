@@ -123,6 +123,183 @@ def test_alias_points_at_base_svg_without_a_new_file(tmp_path: Path):
     assert not (out / "din125p.svg").exists()
 
 
+def test_manifest_marks_an_unthreaded_entry_ready(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din125": {
+            "family": "flat_washer",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "DIN 125-1:2011 (M12)",
+            "designations": [{"system": "DIN", "code": "125"}],
+        }
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    assert json.loads(manifest.read_text())["standards"]["din125"]["ready"] is True
+
+
+def test_manifest_marks_a_threaded_entry_not_ready(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": {"s": 18.0, "m": 10.8, "bore": 10.2},
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "designations": [{"system": "ISO", "code": "4032"}],
+        }
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    assert json.loads(manifest.read_text())["standards"]["iso4032"]["ready"] is False
+
+
+def test_alias_takes_its_readiness_from_the_base(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din125": {
+            "family": "flat_washer",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "DIN 125-1:2011 (M12)",
+            "designations": [{"system": "DIN", "code": "125"}],
+        },
+        "din125p": {
+            "alias_of": "din125",
+            "hardwareType": "washer",
+            "source": "DIN 125 P (plated variant of DIN 125; identical geometry)",
+            "designations": [{"system": "DIN", "code": "125 P"}],
+        },
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    assert json.loads(manifest.read_text())["standards"]["din125p"]["ready"] is True
+
+
+def test_alias_of_a_threaded_base_is_not_ready(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": {"s": 18.0, "m": 10.8, "bore": 10.2},
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "designations": [{"system": "ISO", "code": "4032"}],
+        },
+        "iso8673": {
+            "alias_of": "iso4032",
+            "hardwareType": "nut",
+            "source": "ISO 8673 (fine-pitch variant of ISO 4032; identical geometry)",
+            "designations": [{"system": "ISO", "code": "8673"}],
+        },
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    assert json.loads(manifest.read_text())["standards"]["iso8673"]["ready"] is False
+
+
+def test_manifest_is_written_in_the_committed_format(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din125": {
+            "family": "flat_washer",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "DIN 125-1:2011 (M12)",
+            "designations": [{"system": "DIN", "code": "125"}],
+        }
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    text = manifest.read_text()
+    assert text.startswith('{\n\t"standards": {\n\t\t"din125": {\n')
+    assert text.endswith("\n}\n")
+
+
+def test_ready_threaded_family_marks_its_base_and_alias_ready(tmp_path: Path, monkeypatch):
+    from catalog.build_catalog import build
+    from catalog.models import _registry
+
+    monkeypatch.setattr(_registry, "READY_THREADED_FAMILIES", frozenset({"hex_nut"}))
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": {"s": 18.0, "m": 10.8, "bore": 10.2},
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "designations": [{"system": "ISO", "code": "4032"}],
+        },
+        "iso8673": {
+            "alias_of": "iso4032",
+            "hardwareType": "nut",
+            "source": "ISO 8673 (fine-pitch variant of ISO 4032; identical geometry)",
+            "designations": [{"system": "ISO", "code": "8673"}],
+        },
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    standards = json.loads(manifest.read_text())["standards"]
+    assert standards["iso4032"]["ready"] is True
+    assert standards["iso8673"]["ready"] is True
+
+
+def test_unclassified_family_fails_and_leaves_no_drawing(tmp_path: Path, monkeypatch):
+    from catalog.build_catalog import build
+    from catalog.models import _registry
+
+    monkeypatch.setitem(_registry.KNOWN_FAMILIES, "plain_disc", _registry.KNOWN_FAMILIES["flat_washer"])
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "washers.json").write_text(json.dumps({
+        "din9999": {
+            "family": "plain_disc",
+            "shape": {"d_inner": 13.0, "d_outer": 24.0, "thickness": 2.5},
+            "hardwareType": "washer",
+            "source": "fixture",
+            "designations": [{"system": "DIN", "code": "9999"}],
+        }
+    }))
+    out = tmp_path / "out"
+    manifest = tmp_path / "manifest.json"
+
+    report = build(str(dims), str(out), str(manifest))
+
+    assert [failure["id"] for failure in report["failed"]] == ["din9999"]
+    assert "plain_disc" in report["failed"][0]["reason"]
+    assert json.loads(manifest.read_text())["standards"] == {}
+    assert not (out / "din9999.svg").exists()
+
+
 def test_alias_to_missing_base_is_reported(tmp_path: Path):
     from catalog.build_catalog import build
 

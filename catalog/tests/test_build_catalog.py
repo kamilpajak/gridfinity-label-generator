@@ -192,6 +192,33 @@ def test_alias_takes_its_readiness_from_the_base(tmp_path: Path):
     assert json.loads(manifest.read_text())["standards"]["din125p"]["ready"] is True
 
 
+def test_alias_of_a_threaded_base_is_not_ready(tmp_path: Path):
+    from catalog.build_catalog import build
+
+    dims = tmp_path / "dimensions"
+    dims.mkdir()
+    (dims / "nuts.json").write_text(json.dumps({
+        "iso4032": {
+            "family": "hex_nut",
+            "shape": {"s": 18.0, "m": 10.8, "bore": 10.2},
+            "hardwareType": "nut",
+            "source": "ISO 4032 (M12) — fixture",
+            "designations": [{"system": "ISO", "code": "4032"}],
+        },
+        "iso8673": {
+            "alias_of": "iso4032",
+            "hardwareType": "nut",
+            "source": "ISO 8673 (fine-pitch variant of ISO 4032; identical geometry)",
+            "designations": [{"system": "ISO", "code": "8673"}],
+        },
+    }))
+    manifest = tmp_path / "manifest.json"
+
+    build(str(dims), str(tmp_path / "out"), str(manifest))
+
+    assert json.loads(manifest.read_text())["standards"]["iso8673"]["ready"] is False
+
+
 def test_alias_to_missing_base_is_reported(tmp_path: Path):
     from catalog.build_catalog import build
 

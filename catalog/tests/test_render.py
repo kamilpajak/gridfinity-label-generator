@@ -310,3 +310,111 @@ def test_nut_preset_renders_two_height_aligned_views(tmp_path):
     # Two views side by side: wider than a single face view of an 18mm-across-flats nut.
     vb = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"', text)
     assert vb is not None and float(vb.group(1)) > 20.0
+
+
+# Synthetic fixtures (NOT real standards), copied from test_slotted_screw.py.
+CHEESE = dict(head="cheese", drive="slot", dk=16.0, k=6.0, length=30.0, d_shank=10.0,
+              drive_w=2.5, drive_t=2.0)
+CSK = {**CHEESE, "head": "countersunk"}
+
+_NUM = r"-?\d+(?:\.\d+)?"
+_END_TOLERANCE = 1e-3
+_RADIUS_TOLERANCE = 0.01
+
+
+def _layer(svg_text: str, layer: str):
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(svg_text)
+    return next(
+        g for g in root.iter()
+        if g.tag.rsplit("}", 1)[-1] == "g" and g.get("id") == layer
+    )
+
+
+def _polylines(group) -> list[list[tuple[float, float]]]:
+    """Every <line> and <path> of a layer as a list of points (subpaths split)."""
+    import re
+
+    shapes = []
+    for el in group:
+        tag = el.tag.rsplit("}", 1)[-1]
+        if tag == "line":
+            shapes.append([
+                (float(el.get("x1")), float(el.get("y1"))),
+                (float(el.get("x2")), float(el.get("y2"))),
+            ])
+        elif tag == "path":
+            for sub in re.split(r"(?=M)", el.get("d")):
+                pts = [(float(x), float(y))
+                       for x, y in re.findall(rf"({_NUM})[ ,]+({_NUM})", sub)]
+                if pts:
+                    shapes.append(pts)
+    return shapes
+
+
+def test_default_front_arguments_leave_the_output_unchanged(tmp_path: Path):
+    from catalog.models.slotted_screw import slotted_screw
+    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+
+    part = slotted_screw(**CHEESE)
+    plain, explicit = tmp_path / "plain.svg", tmp_path / "explicit.svg"
+    render_two_views(part, DEFAULT_AXIS_Z, str(plain))
+    render_two_views(part, DEFAULT_AXIS_Z, str(explicit), front_part=None, front_symbols=(),
+                     front_hidden=True)
+
+    assert plain.read_bytes() == explicit.read_bytes()
+
+
+def test_front_symbols_are_drawn_once_on_the_visible_layer(tmp_path: Path):
+    from catalog.models.slotted_screw import slotted_screw
+    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+
+    out = tmp_path / "symbol.svg"
+    render_two_views(slotted_screw(**CHEESE), DEFAULT_AXIS_Z, str(out),
+                     front_symbols=(((-1.0, -1.0), (1.0, 1.0)),))
+    svg = out.read_text()
+
+    def is_symbol(points):
+        return (len(points) == 2
+                and points[0] == pytest.approx((-1.0, -1.0), abs=1e-3)
+                and points[1] == pytest.approx((1.0, 1.0), abs=1e-3))
+
+    assert sum(is_symbol(p) for p in _polylines(_layer(svg, "Visible"))) == 1
+    assert not any(is_symbol(p) for p in _polylines(_layer(svg, "Hidden")))
+    assert not any(is_symbol(p) for p in _polylines(_layer(svg, "Center")))
+
+
+@pytest.mark.parametrize("shape", [CHEESE, CSK], ids=["cheese", "countersunk"])
+def test_axial_view_head_outline_is_one_closed_circle(tmp_path: Path, shape):
+    from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+
+    front_part, front_symbols = slotted_screw_axial_view(**shape)
+    out = tmp_path / "axial.svg"
+    render_two_views(slotted_screw(**shape), DEFAULT_AXIS_Z, str(out),
+                     front_part=front_part, front_symbols=front_symbols)
+
+    radius = shape["dk"] / 2
+    closed_circles = [
+        pts for pts in _polylines(_layer(out.read_text(), "Visible"))
+        if len(pts) > 2
+        and math.dist(pts[0], pts[-1]) < _END_TOLERANCE
+        and all(abs(math.hypot(x, y) - radius) < _RADIUS_TOLERANCE for x, y in pts)
+    ]
+    assert len(closed_circles) == 1
+
+
+def test_front_hidden_false_drops_hidden_edges_from_the_front_view_only(tmp_path: Path):
+    from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+
+    front_part, front_symbols = slotted_screw_axial_view(**CHEESE)
+    out = tmp_path / "simplified.svg"
+    render_two_views(slotted_screw(**CHEESE), DEFAULT_AXIS_Z, str(out), front_part=front_part,
+                     front_symbols=front_symbols, front_hidden=False)
+
+    hidden = _polylines(_layer(out.read_text(), "Hidden"))
+    front_edge = CHEESE["dk"] / 2 + _RADIUS_TOLERANCE
+    assert not [p for p in hidden if all(x <= front_edge for x, _ in p)]
+    assert [p for p in hidden if all(x > front_edge for x, _ in p)]

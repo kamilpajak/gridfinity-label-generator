@@ -17,7 +17,7 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    - `./catalog/run pytest catalog/tests -v`
    - `./catalog/run python -m catalog.build_catalog`
    - `./catalog/run python catalog/qa/coverage.py`
-   - `./catalog/run python catalog/qa/contact_sheet.py` (review the HTML)
+   - Compare each drawing with the legacy raster at `/dev/asset-compare` (`pnpm dev`, on the host)
 4. Sync the served drawings: `./catalog/run python -m catalog.integrate`. It only copies
    the drawings into `static/images/standards/` and removes the SVGs there that the
    manifest no longer lists. It changes no other file and prints `copied N, removed M`,
@@ -25,13 +25,9 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    drawings; `git checkout -- static/images/standards` undoes a sync you did not want.
 5. Commit the SVG(s) and `manifest.json`.
 
-> **Do NOT run `pnpm standards:build` to integrate.** That command regenerates the
-> whole `standards-generated.ts` from the maintainer pipeline and **requires the local
-> `data/dinmedia-*.json` cache** (git-ignored, not committed). Without the cache it
-> produces a **lossy** dataset — it drops fields and breaks search (721→711 passing
-> unit tests). `standards-generated.ts` is the authoritative committed artifact; edit
-> its `image` paths by hand for a migration, and only run `standards:build` when the
-> full dinmedia cache is present.
+The catalog tooling never writes `data/image-mappings.json` or
+`src/lib/data/standards-generated.ts`; showing the drawings in the app is the job of the
+toggle work in the roadmap above.
 
 Determinism: versions are pinned in `requirements.txt` / `requirements.lock` and
 recorded in `manifest.json`. Regenerating the whole catalog is a deliberate,

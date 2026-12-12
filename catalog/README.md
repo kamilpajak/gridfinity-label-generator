@@ -3,6 +3,13 @@
 Generates the 2D SVG technical drawings shipped in `static/images/standards/`.
 The app and `pnpm build` do NOT run this — outputs are committed files.
 
+> **Status on `master`:** the app does not show these drawings yet; it still serves the
+> legacy PNGs. The integration steps below (step 4 onward, "App integration is live",
+> `scripts/catalog-repoint-standards.mjs`, `data/legacy-image-mappings.json`) describe
+> the superseded PR #142 and are being replaced. Do **not** run `catalog.integrate` here:
+> it rewrites the `image` fields of `data/image-mappings.json`. Plan:
+> `docs/superpowers/specs/2026-12-12-drawing-style-toggle-roadmap.md`.
+
 ## Add / fix a standard
 
 1. Add or edit its entry in `catalog/dimensions/<hardwareType>.json`

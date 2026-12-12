@@ -7,7 +7,9 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
 > legacy PNGs. The integration steps below (step 4 onward, "App integration is live",
 > `scripts/catalog-repoint-standards.mjs`, `data/legacy-image-mappings.json`) describe
 > the superseded PR #142 and are being replaced. Do **not** run `catalog.integrate` here:
-> it rewrites the `image` fields of `data/image-mappings.json`. Plan:
+> it repoints 228 `image` fields of `data/image-mappings.json` at the SVGs and adds 19
+> entries, and `pnpm standards:build` would then ship them. A unit test
+> (`src/lib/data/catalog-drawings.test.ts`) fails if that file gains an SVG. Plan:
 > `docs/superpowers/specs/2026-12-12-drawing-style-toggle-roadmap.md`.
 
 ## Add / fix a standard
@@ -21,7 +23,7 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    - `./catalog/run python catalog/build_catalog.py`
    - `./catalog/run python catalog/qa/coverage.py`
    - `./catalog/run python catalog/qa/contact_sheet.py` (review the HTML)
-4. Integrate the SVGs into the app:
+4. Integrate the SVGs into the app (**not on `master` yet — see the note at the top**):
    - `./catalog/run python -m catalog.integrate` — copies the SVGs into
      `static/images/standards/` and repoints `data/image-mappings.json`
      (new mapping entries get their `hardwareType` from `FAMILY_TO_HARDWARE_TYPE`;

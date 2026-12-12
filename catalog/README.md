@@ -20,7 +20,9 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    - `./catalog/run python catalog/qa/contact_sheet.py` (review the HTML)
 4. Sync the served drawings: `./catalog/run python -m catalog.integrate`. It only copies
    the drawings into `static/images/standards/` and removes the SVGs there that the
-   manifest no longer lists. It changes no other file and prints `copied N, removed M`.
+   manifest no longer lists. It changes no other file and prints `copied N, removed M`,
+   then one `removed <name>` line per deleted file. It refuses a manifest that lists no
+   drawings; `git checkout -- static/images/standards` undoes a sync you did not want.
 5. Commit the SVG(s) and `manifest.json`.
 
 > **Do NOT run `pnpm standards:build` to integrate.** That command regenerates the

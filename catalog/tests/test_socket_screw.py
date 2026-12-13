@@ -283,11 +283,15 @@ def test_head_view_carries_the_socket_mark_of_the_head(cfg, kind):
     assert socket_screw_views(**cfg).front_mark == DriveMark(kind, cfg["dk"])
 
 
+# The fixtures above put the socket floor at k/2, where depth and floor height coincide; these
+# shallower sockets tell a floor at k - socket_depth from one at socket_depth.
+_HEX_SHALLOW, _LOB_SHALLOW = {**HEX, "socket_depth": 5.0}, {**LOB, "socket_depth": 5.0}
+_CSK_SHALLOW, _BTN_SHALLOW = {**CSK, "socket_depth": 3.0}, {**BTN, "socket_depth": 3.0}
 _POCKETS = {
-    "hex": (HEX, HEX["socket_af"] / math.sqrt(3.0), HEX["k"]),
-    "lobular": (LOB, LOB["socket_af"] / 2.0, LOB["k"]),
-    "countersunk": (CSK, CSK["socket_af"] / math.sqrt(3.0), CSK["k"]),
-    "button": (BTN, BTN["socket_af"] / math.sqrt(3.0),
+    "hex": (_HEX_SHALLOW, HEX["socket_af"] / math.sqrt(3.0), HEX["k"]),
+    "lobular": (_LOB_SHALLOW, LOB["socket_af"] / 2.0, LOB["k"]),
+    "countersunk": (_CSK_SHALLOW, CSK["socket_af"] / math.sqrt(3.0), CSK["k"]),
+    "button": (_BTN_SHALLOW, BTN["socket_af"] / math.sqrt(3.0),
                _dome_z(BTN, BTN["socket_af"] / math.sqrt(3.0))),
 }
 
@@ -300,6 +304,12 @@ def test_side_view_pocket_sits_at_the_socket_width_and_ends_on_the_head(case):
     symbols = socket_screw_views(**cfg).side_symbols
 
     assert _model_segments(symbols) == _pocket(half_width, cfg["k"] - cfg["socket_depth"], z_top)
+
+
+@pytest.mark.parametrize("case", _POCKETS)
+def test_pocket_cases_keep_the_socket_floor_off_half_head_height(case):
+    cfg = _POCKETS[case][0]
+    assert cfg["k"] - cfg["socket_depth"] != pytest.approx(cfg["socket_depth"])
 
 
 def test_button_pocket_flanks_end_below_the_dome_apex():

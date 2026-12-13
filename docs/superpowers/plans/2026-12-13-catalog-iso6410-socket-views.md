@@ -84,7 +84,7 @@ Per family (`<family>_views(**shape) -> SimplifiedViews`), one uncut part for bo
 **Files:** Modify `catalog/tests/test_simplified_drawings.py`, `catalog/tests/test_render.py`.
 
 - The guard "every simplified drawing has a filled `Solid` mark" no longer holds for a hexagon socket. Replace it with: every simplified base drawing carries the mark its data asks for: a filled black `Solid` path for slot, cross and hexalobular; a closed six-vertex path on `Visible` centred on the head for a hexagon socket (and no `Solid` group). Take the expected kind from the data (`shape["drive"]`, or the family for set and shoulder screws) through a small helper, not by re-rendering.
-- Extend the byte-for-byte render test with one base drawing per new family (for example iso4762, iso14579, din916, iso7379).
+- Extend the byte-for-byte render test with one base drawing per new family (for example iso4762, iso14579, din916, iso7379), plus at least one socket screw whose socket depth is not `k/2` (din6912, din7984, din7991, iso14580 or iso7380): iso4762 and iso14579 have depth `k/2`, so a pocket floor drawn at `socket_depth` instead of `k - socket_depth` renders them unchanged.
 - The existing guards (no `Hidden` group; no two base drawings of a family alike; every registered family has a base drawing) cover the new families automatically; confirm they run over them.
 - [ ] Tests first where a guard changes; show each new guard failing on a deliberately broken copy, then restore. Commit: `test(catalog): guard the simplified socket, set and shoulder drawings`
 

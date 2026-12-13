@@ -154,10 +154,10 @@ def test_cskbtn_aliases_resolve_to_a_real_base_without_chaining():
 
 
 # Socket depth t (min, max) as tabulated for the drawn size: ISO 14579 M12, DIN 7984 M12, DIN 7991
-# M12, ISO 7380-1 M12, ISO 14580 M10. The side view draws the pocket floor at this depth.
+# M12, ISO 7380-1 M12 (t min only), ISO 14580 M10. The side view draws the pocket floor at this depth.
 _TABULATED_SOCKET_DEPTH = {
     "iso14579": (4.82, 5.21), "din7984": (4.85, 5.15), "din7991": (4.3, 4.6),
-    "iso7380": (4.16, 4.61), "iso14580": (3.04, 3.43),
+    "iso7380": (4.16, None), "iso14580": (3.04, 3.43),
 }
 
 
@@ -165,7 +165,8 @@ def test_socket_depth_lies_in_the_tabulated_range():
     entries = json.loads(DATA.read_text())
     for sid, (t_min, t_max) in _TABULATED_SOCKET_DEPTH.items():
         depth = entries[sid]["shape"]["socket_depth"]
-        assert t_min <= depth <= t_max, f"{sid}: socket_depth {depth} outside [{t_min}, {t_max}]"
+        assert t_min <= depth, f"{sid}: socket_depth {depth} below t min {t_min}"
+        assert t_max is None or depth <= t_max, f"{sid}: socket_depth {depth} above t max {t_max}"
 
 
 # A lobular socket_af is the tabulated recess size A, so the pocket reaches the lobe tip at A / 2.

@@ -1,4 +1,4 @@
-"""Slotted & cross-recess machine screw family generator (DIN 84/85/963/966,
+"""Slotted & cross-recess machine screw family generator (DIN 84/85/963/964/965/966/7985,
 ISO 1207/1580/2009/2010/7045/7046/7047).
 
 A smooth cylindrical shank (envelope-only, no drawn thread) with a shaped head on top and a slot

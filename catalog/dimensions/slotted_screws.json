@@ -160,18 +160,18 @@
 			"d_shank": 10.0,
 			"drive_w": 2.8,
 			"drive_t": 4.0,
-			"drive_m": 10.1,
-			"raised_f": 2.5
+			"drive_m": 10.4,
+			"raised_f": 2.3
 		},
 		"hardwareType": "screw",
-		"source": "ISO 7047 / DIN 966 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). DIN 966 is its DIN counterpart and aliases this base (Würth DIN-EN-ISO conversion table; Aspen Fasteners DIN 966 sheet). dk=18.3 and countersunk head height k=5.0 tabulated as the ISO common head style shared with ISO 7046 / ISO 2009 (cross-checked BSN + Lubker + Fasten.it ISO 7046-1 / ISO 2009 M10 rows). Raised-lens height raised_f=2.5 (DIN 966 / ISO 7047 equivalence, Vidasan). Cross recess ISO 4757 No. 4: drive_m=10.1 surface reference diameter; drive_t=4.0 representative depth < k=5.0; drive_w=2.8 representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
+		"source": "ISO 7047 / DIN 966 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). DIN 966 is its DIN counterpart and aliases this base (Würth DIN-EN-ISO conversion table; Aspen Fasteners DIN 966 sheet). dk=18.3, countersunk head height k=5.0 and raised-lens height raised_f=2.3 (f approx) tabulated, cross-checked across the ISO 7047:2011 Table 1 preview, the Fuller Fasteners ISO 7047 table and the TaurusFix ISO 7047 M10 sheet. The lens is a spherical cap of height raised_f over dk, so its radius is 19.35, which agrees with the tabulated rf approx 19.5. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.4 is the tabulated type H reference diameter (m ref; the same three tables and the FreeCAD Fasteners Workbench data). drive_t=4.0 is a representative depth: ISO 7047 tabulates a type H penetration of 5.5-6.0, measured from the apex of the lens, but the generator accepts only drive_t < k - 0.1 = 4.9. drive_w=2.8 is a representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
 		"verified": true,
 		"designations": [{ "system": "ISO", "code": "7047" }]
 	},
 	"din966": {
 		"alias_of": "iso7047",
 		"hardwareType": "screw",
-		"source": "DIN 966 cross-recess raised countersunk (oval) head, M10 — DIN 966 is the cross-recessed raised countersunk screw (the slotted one is DIN 964), the DIN counterpart of ISO 7047; aliases the ISO base. Confirmed vs the Aspen Fasteners DIN 966 sheet and the Westfield Fasteners DIN 966 table (the Würth DIN-EN-ISO conversion table and Vidasan DIN 966 / ISO 7047 pair the two numbers). The drawing shows the ISO 7047 envelope; Würth marks the pair as interchangeable with limits, because head diameter and height differ slightly between the DIN and ISO editions.",
+		"source": "DIN 966 cross-recess raised countersunk (oval) head, M10 — DIN 966 is the cross-recessed raised countersunk screw (the slotted one is DIN 964), the DIN counterpart of ISO 7047; aliases the ISO base. Confirmed vs the Aspen Fasteners DIN 966 sheet and the Westfield Fasteners DIN 966 table (the Würth DIN-EN-ISO conversion table and Vidasan DIN 966 / ISO 7047 pair the two numbers). The drawing shows the ISO 7047 head. DIN 966 tabulates it differently at M10: dk 18.0 against 18.3, f approx 2.5 against 2.3 and recess width m approx 10.0 against 10.4 (Westfield Fasteners and Ferrobend DIN 966 tables); k=5.0 and recess No. 4 are common to both. Würth marks the pair as interchangeable with limits for that reason.",
 		"verified": true,
 		"designations": [{ "system": "DIN", "code": "966" }]
 	}

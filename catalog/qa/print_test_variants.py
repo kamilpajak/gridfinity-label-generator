@@ -18,7 +18,7 @@ from pathlib import Path
 
 from catalog import render
 from catalog.build_catalog import _load_dimensions
-from catalog.models._registry import build_part
+from catalog.models._registry import build_part, simplified_views
 from catalog.render import preset_for_hardware_type, render_two_views
 
 # Multipliers applied to the current pen. 1.0 is what the catalog ships today.
@@ -76,6 +76,7 @@ def main() -> None:
                     part,
                     preset_for_hardware_type(entry["hardwareType"]),
                     str(out / f"{sid}__{tag}.svg"),
+                    views=simplified_views(entry["family"], entry["shape"]),
                 )
             index["factors"].append(
                 {

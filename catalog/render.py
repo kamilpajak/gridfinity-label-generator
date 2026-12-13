@@ -2,7 +2,10 @@
 import math
 from dataclasses import dataclass
 
-from build123d import ExportSVG, Unit, LineType, Location, Polyline
+from build123d import ExportSVG, Face, LineType, Location, Polyline, Unit, Wire
+
+from catalog.drive_marks import mark_polygons
+from catalog.views import SimplifiedViews
 
 # --- Line style, in printed dots ---
 #
@@ -53,6 +56,7 @@ CENTER_DOTS = 1.5
 
 HIDDEN_COLOR = (0, 0, 0)
 CENTERLINE_COLOR = (0, 0, 0)
+SOLID_COLOR = (0, 0, 0)
 _CENTER_EXT_FRAC = 0.08  # overhang past the outline, as a fraction of view size
 _CENTER_MIN_EXT_MM = 1.5  # floor so small drawings still get a visible overhang
 
@@ -78,6 +82,8 @@ _CENTER_DASH_GAP_DOTS = 3.7
 # The exporter still pads by half a line width (fit_to_stroke) so the outermost
 # stroke is not clipped in half.
 _MARGIN_MM = 0.0
+
+_AXIS_ORIGIN = (0, 0, 0)
 
 _SEGMENTS = 72  # per-edge discretization before simplification
 
@@ -295,26 +301,41 @@ def _edges_bbox(edges):
     return xs_min, ys_min, xs_max, ys_max
 
 
+def _head_view_stubs(bbox, ext):
+    """The symmetry axes of a head view, drawn only outside its outline: four stubs from the
+    outline outward by ``ext``, so no centre line crosses the drive mark."""
+    xmin, ymin, xmax, ymax = bbox
+    cx, cy = (xmin + xmax) / 2.0, (ymin + ymax) / 2.0
+    return [((xmin, cy), (xmin - ext, cy)), ((xmax, cy), (xmax + ext, cy)),
+            ((cx, ymin), (cx, ymin - ext)), ((cx, ymax), (cx, ymax + ext))]
+
+
+def _filled(polygons):
+    return [Face(Wire.make_polygon([(x, y, 0) for x, y in pts], close=True)) for pts in polygons]
+
+
 def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
-                     front_part=None, front_symbols=(), front_hidden: bool = True) -> None:
+                     views: SimplifiedViews | None = None) -> None:
     """Project `part` into a front and a side view and write them as one SVG.
 
-    `front_part` replaces `part` for the front view only, and `front_symbols` adds
-    straight segments to it as ((x1, y1), (x2, y2)) pairs in front-view coordinates.
-    The pair implements the ISO 6410-3 Table 1 (simplified representation) of a screw drive:
-    the recess is not projected — it would cut the head outline open where it runs
-    off the rim — but drawn as a line at 45 degrees instead. Leave both alone and
-    the projection is unchanged. `front_hidden=False` drops the front view's hidden
-    edges, which Table 1 does not draw.
+    With `views` the drawing follows ISO 6410-3 (simplified representation): each view
+    projects its own part without hidden edges, the head view carries the drive mark as a
+    filled shape on the `Solid` layer and centre-line stubs outside its outline, and the
+    side view adds `views.side_symbols`. Without `views` the projection is unchanged.
     """
-    v_front, h_front = (front_part if front_part is not None else part).project_to_viewport(
-        viewport_origin=preset.front_origin, viewport_up=preset.front_up
+    # Aimed at the axis origin the side frame is exactly u = -z, v = x. build123d 0.11.1 aims at
+    # the part's centre by default and tilts the view: a 36 mm cheese-head screw projected 36.11.
+    look_at = _AXIS_ORIGIN if views is not None else None
+    front_part = views.front_part if views is not None else part
+    side_part = views.side_part if views is not None else part
+    v_front, h_front = front_part.project_to_viewport(
+        viewport_origin=preset.front_origin, viewport_up=preset.front_up, look_at=look_at
     )
-    if not front_hidden:
-        h_front = []
-    v_side, h_side = part.project_to_viewport(
-        viewport_origin=preset.side_origin, viewport_up=preset.side_up
+    v_side, h_side = side_part.project_to_viewport(
+        viewport_origin=preset.side_origin, viewport_up=preset.side_up, look_at=look_at
     )
+    if views is not None:
+        h_front, h_side = [], []
 
     front_bbox = _edges_bbox(v_front + h_front)
     side_bbox0 = _edges_bbox(v_side + h_side)
@@ -336,7 +357,10 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     fw, fh = front_bbox[2] - front_bbox[0], front_bbox[3] - front_bbox[1]
     sw, sh = side_bbox[2] - side_bbox[0], side_bbox[3] - side_bbox[1]
     ext = round(max(_CENTER_MIN_EXT_MM, _CENTER_EXT_FRAC * max(fw, fh, sw, sh)), 2)
-    center_coords = _centerline_coords(front_bbox, ext, cross=True)
+    if views is not None:
+        center_coords = _head_view_stubs(front_bbox, ext)
+    else:
+        center_coords = _centerline_coords(front_bbox, ext, cross=True)
     center_coords += _centerline_coords(side_bbox, ext, cross=False)
 
     # Everything the drawing occupies: both views plus the centerline overhang.
@@ -358,20 +382,26 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     # tolerance below, and it costs a quarter of the file size of 4.
     exporter = ExportSVG(unit=Unit.MM, precision=3, margin=_MARGIN_MM)
     exporter.add_layer("Visible", line_weight=visible_weight, line_type=LineType.CONTINUOUS)
-    exporter.add_layer(
-        "Hidden", line_color=HIDDEN_COLOR, line_weight=hidden_weight,
-        line_type=LineType.ISO_DASH,  # dash scales with the weight, so it is uniform too
-    )
+    if views is None:
+        exporter.add_layer(
+            "Hidden", line_color=HIDDEN_COLOR, line_weight=hidden_weight,
+            line_type=LineType.ISO_DASH,  # dash scales with the weight, so it is uniform too
+        )
     exporter.add_layer(
         "Center", line_color=CENTERLINE_COLOR, line_weight=center_weight,
         line_type=LineType.CONTINUOUS,  # the chain pattern is geometry, not a dasharray
     )
     chord_tolerance = max(geometry_width, geometry_height) * _CHORD_TOLERANCE_FRAC
-    drive_symbols = [
-        Polyline((a[0], a[1], 0), (b[0], b[1], 0)) for a, b in front_symbols
+    side_symbols = [] if views is None else [
+        Polyline((a[0] + dx, a[1], 0), (b[0] + dx, b[1], 0)) for a, b in views.side_symbols
     ]
-    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance) + drive_symbols,
+    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance) + side_symbols,
                        layer="Visible")
-    exporter.add_shape(_to_polylines(h_front + h_side, chord_tolerance), layer="Hidden")
+    if views is None:
+        exporter.add_shape(_to_polylines(h_front + h_side, chord_tolerance), layer="Hidden")
     exporter.add_shape(centerlines, layer="Center")
+    if views is not None and views.front_mark is not None:
+        dot = dots_to_drawing_mm(1.0, visible_weight)
+        exporter.add_layer("Solid", fill_color=SOLID_COLOR, line_color=None)
+        exporter.add_shape(_filled(mark_polygons(views.front_mark, dot)), layer="Solid")
     exporter.write(out_path)

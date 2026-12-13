@@ -102,6 +102,11 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
     return report
 
 
-if __name__ == "__main__":
+def main() -> int:
     r = build("catalog/dimensions", "catalog/out", "catalog/out/manifest.json")
     print(json.dumps({k: (v if k != "ok" else len(v)) for k, v in r.items()}, indent=2))
+    return 1 if r["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

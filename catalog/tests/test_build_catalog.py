@@ -455,3 +455,27 @@ def test_build_output_unchanged_for_family_without_simplified_views(tmp_path: Pa
 
 def test_build_draws_a_slotted_screw_without_hidden_lines(tmp_path: Path):
     assert _group(_din85_fixture_svg(tmp_path), "Hidden") is None
+
+
+def test_main_exits_non_zero_when_an_entry_fails(monkeypatch, capsys):
+    import catalog.build_catalog as bc
+
+    report = {"ok": ["din125"], "skipped": [], "failed": [{"id": "bad1", "reason": "x"}]}
+    monkeypatch.setattr(bc, "build", lambda *args: report)
+
+    status = bc.main()
+
+    assert status == 1
+    assert '"bad1"' in capsys.readouterr().out
+
+
+def test_main_exits_zero_when_every_entry_builds(monkeypatch, capsys):
+    import catalog.build_catalog as bc
+
+    report = {"ok": ["din125"], "skipped": [], "failed": []}
+    monkeypatch.setattr(bc, "build", lambda *args: report)
+
+    status = bc.main()
+
+    assert status == 0
+    assert '"ok": 1' in capsys.readouterr().out

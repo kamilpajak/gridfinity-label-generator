@@ -276,6 +276,25 @@ def test_slotted_screw_guards():
         slotted_screw(**{**CHEESE, "drive_t": 5.95})   # floor below the minimum thickness
 
 
+# RAISED: cone top k = 5.0, lens apex at 6.5. The recess is cut from the apex.
+@pytest.mark.parametrize("drive_t", [RAISED["k"] - 0.1, RAISED["k"] + RAISED["raised_f"] - 0.2],
+                         ids=["at_the_cone_top_floor", "just_inside_the_apex_floor"])
+def test_raised_recess_depth_is_measured_from_the_lens_apex(drive_t):
+    part = slotted_screw(**{**RAISED, "drive_t": drive_t})
+    assert len(part.solids()) == 1
+
+
+def test_raised_recess_must_leave_a_floor_below_the_lens_apex():
+    with pytest.raises(ValueError, match="head floor"):
+        slotted_screw(**{**RAISED, "drive_t": RAISED["k"] + RAISED["raised_f"] - 0.1})
+
+
+@pytest.mark.parametrize("shape", [CHEESE, PAN, CSK], ids=["cheese", "pan", "countersunk"])
+def test_flat_or_pan_recess_must_leave_a_floor_below_k(shape):
+    with pytest.raises(ValueError, match="head floor"):
+        slotted_screw(**{**shape, "drive_t": shape["k"] - 0.1})
+
+
 @pytest.mark.parametrize("bad, message", [
     ({**CHEESE, "pan_corner_r": 1.0}, "only to the pan head"),
     ({**CHEESE, "pan_dome_r": 12.0}, "only to the pan head"),

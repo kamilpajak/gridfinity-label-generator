@@ -267,14 +267,14 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
                 f"(the arm is narrower than the overall cross span)")
     elif drive_w >= dk:
         raise ValueError(f"slotted_screw: slot drive_w {drive_w} must be < head diameter {dk}")
-    if drive_t >= k - _MIN_FLOOR_MM:
+    top_z = k + raised_f if head == "raised" else k              # head's maximum-Z plane
+    if drive_t >= top_z - _MIN_FLOOR_MM:
         raise ValueError(
-            f"slotted_screw: drive_t {drive_t} leaves too thin a head floor below the "
-            f"recess (needs drive_t < k - {_MIN_FLOOR_MM} = {k - _MIN_FLOOR_MM})")
+            f"slotted_screw: drive_t {drive_t} leaves too thin a head floor below the recess "
+            f"(needs drive_t < head top {top_z} - {_MIN_FLOOR_MM} = {top_z - _MIN_FLOOR_MM})")
 
     shank = _screw_shank(d_shank, length, tip_chamfer)            # z in [-length, 0], validates chamfer
     head_solid = _head_solid(head, dk, k, d_shank, crown_r, raised_f, pan_corner_r, pan_dome_r)
-    top_z = k + raised_f if head == "raised" else k              # head's maximum-Z plane
     cutter = _drive_cutter(drive, dk, drive_w, drive_t, drive_m, top_z)
     with BuildPart() as bp:
         add(head_solid)                                          # head z in [0, top_z]

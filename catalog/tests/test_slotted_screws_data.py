@@ -24,7 +24,7 @@ _BASE_HEAD_DRIVE = {
 _DIN964_M10_SLOT_DEPTH_MM = (4.0, 4.6)       # tabulated t min / max, from the lens apex
 # ISO 7047:2011 Table 1 at M10. DIN 966 tabulates dk 18.0, f 2.5 and m 10.0 for the same screw.
 _ISO7047_M10_HEAD_MM = {"dk": 18.3, "raised_f": 2.3, "drive_m": 10.4}
-_ISO7047_M10_PENETRATION_MM = (5.5, 6.0)     # type H min / max, from the lens apex (Table 1)
+_ISO7047_M10_PENETRATION_MM = (5.5, 6.0)     # type H min / max (Table 1), ISO 4757 2.2 datum
 _ISO7046_M10_DRIVE_M_MM = 10.0               # type H m ref, ISO 7046-1:2011 Table 1
 # The radius each pan base carries: ISO 1580 rounds the top corner, ISO 7045 domes the top.
 _PAN_RADIUS_FIELD = {"din85": "pan_corner_r", "iso7045": "pan_dome_r"}

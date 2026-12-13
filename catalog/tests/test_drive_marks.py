@@ -135,3 +135,114 @@ def test_slot_band_as_wide_as_the_head_is_rejected():
 def test_cross_bar_not_longer_than_it_is_wide_is_rejected():
     with pytest.raises(ValueError):
         mark_polygons(DriveMark("cross", 7 * DOT), DOT)
+
+
+def _hexagon(head_d):
+    from catalog.drive_marks import mark_outlines
+
+    return _only(mark_outlines(DriveMark("hex_socket", head_d), DOT))
+
+
+def _lobes(head_d):
+    return _only(mark_polygons(DriveMark("hexalobular", head_d), DOT))
+
+
+def _matches_turned(pts, deg, eps=1e-6):
+    return all(any(math.dist(_rotate(p, deg), q) < eps for q in pts) for p in pts)
+
+
+@pytest.mark.parametrize("kind", ["slot", "cross", "hexalobular"])
+def test_filled_marks_have_no_outline(kind):
+    from catalog.drive_marks import mark_outlines
+
+    assert mark_outlines(DriveMark(kind, LARGE_D), DOT) == ()
+
+
+def test_hex_socket_has_no_filled_polygon():
+    assert mark_polygons(DriveMark("hex_socket", LARGE_D), DOT) == ()
+
+
+def test_unknown_kind_has_no_outline_either():
+    from catalog.drive_marks import mark_outlines
+
+    with pytest.raises(ValueError):
+        mark_outlines(DriveMark("hex", LARGE_D), DOT)
+
+
+def test_hexagon_has_six_corners_on_the_0_31_d_circle():
+    pts = _hexagon(LARGE_D)
+    assert len(pts) == 6
+    assert all(math.hypot(*p) == pytest.approx(0.31 * LARGE_D) for p in pts)
+
+
+def test_hexagon_has_a_corner_up():
+    assert any(math.dist(p, (0.0, 0.31 * LARGE_D)) < _EPS for p in _hexagon(LARGE_D))
+
+
+def test_hexagon_sides_are_equal():
+    pts = _hexagon(LARGE_D)
+    sides = [math.dist(a, b) for a, b in zip(pts, pts[1:] + pts[:1])]
+    assert sides == pytest.approx([0.31 * LARGE_D] * 6)
+
+
+def test_hexalobular_is_symmetric_under_a_sixth_of_a_turn():
+    assert _matches_turned(_lobes(LARGE_D), 60.0)
+
+
+def test_hexalobular_reaches_0_35_d_at_a_lobe_tip_on_top():
+    pts = _lobes(LARGE_D)
+    ra = 0.35 * LARGE_D
+    assert max(math.hypot(*p) for p in pts) == pytest.approx(ra)
+    assert any(math.dist(p, (0.0, ra)) < _EPS for p in pts)
+
+
+def test_hexalobular_valleys_reach_in_to_0_55_ra_on_the_valley_axes():
+    pts = _lobes(LARGE_D)
+    rb = 0.55 * 0.35 * LARGE_D
+    assert min(math.hypot(*p) for p in pts) == pytest.approx(rb)
+    for k in range(6):
+        valley = _rotate((0.0, rb), 30.0 + 60.0 * k)
+        assert any(math.dist(p, valley) < 1e-6 for p in pts)
+
+
+def test_hexalobular_top_lobe_is_an_arc_of_0_24_ra_within_a_twelfth_of_a_dot():
+    ra = 0.35 * LARGE_D
+    rl = 0.24 * ra
+    centre = (0.0, ra - rl)
+    pts = _lobes(LARGE_D)
+    tip = [p for p in pts if p[1] >= centre[1]]          # the upper half of the top lobe
+    assert len(tip) > 3
+    assert all(math.dist(p, centre) == pytest.approx(rl) for p in tip)
+    for a, b in zip(tip, tip[1:]):
+        if math.dist(a, b) < rl:
+            sagitta = rl - math.dist(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), centre)
+            assert sagitta <= DOT / 12 + _EPS
+
+
+def test_hexalobular_outline_is_smooth():
+    # Lobes and valleys are tangent arcs: no corner sharper than one arc sampling step.
+    pts = _lobes(LARGE_D)
+    ring = pts + pts[:2]
+    for a, b, c in zip(ring, ring[1:], ring[2:]):
+        turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+        turn = (turn + math.pi) % (2 * math.pi) - math.pi
+        assert abs(math.degrees(turn)) < 15.0
+
+
+def _crosses(p1, p2, q1, q2) -> bool:
+    def side(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    return (side(p1, p2, q1) * side(p1, p2, q2) < 0
+            and side(q1, q2, p1) * side(q1, q2, p2) < 0)
+
+
+@pytest.mark.parametrize("head_d", [LARGE_D, SMALL_D], ids=["large", "small"])
+def test_hexalobular_is_a_simple_polygon_inside_the_head(head_d):
+    pts = _lobes(head_d)
+    edges = list(zip(pts, pts[1:] + pts[:1]))
+    n = len(edges)
+    assert len(set(pts)) == n
+    assert not any(_crosses(*edges[i], *edges[j])
+                   for i in range(n) for j in range(i + 2, n) if (i, j) != (0, n - 1))
+    assert all(math.hypot(*p) < head_d / 2 for p in pts)

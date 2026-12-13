@@ -45,7 +45,9 @@ app will offer. The flag comes from the entry's family in `catalog/models/_regis
 - A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
   family there only when both of its views follow ISO 6410-3 Table 1. The set is empty
   today: the slotted screws are drawn in simplified views, but no family draws thread
-  lines yet and the print test that closes roadmap batch A (step A3) has not run.
+  lines yet. They come in step A3 of roadmap batch A, which takes them from batch D (both
+  in the roadmap's ISO 6410-3 section); whether a family can be ready without them is the
+  open roadmap decision on the meaning of "follows ISO 6410-3".
 - An alias entry takes `ready` from its base drawing.
 
 `build_catalog` writes the flag, so rebuild the catalog after changing either set. Also add

@@ -60,20 +60,18 @@ no catalog pytest, so that list is what checks the committed flags there.
 (`catalog/render.py`). The app scales every drawing into an image slot on the
 label, but drawings span 21mm to 129mm in their own coordinates, so a width fixed
 in drawing units reaches the paper at wildly different widths — the 0.5mm this
-catalog used landed between 0.5 and 3.1 dots at 360dpi. `VISIBLE_DOTS` (1.5),
-`HIDDEN_DOTS` (1.2) and `CENTER_DOTS` (0.9) are printed widths;
-`_weights_for_geometry()` converts each back into drawing units per drawing. The
-values keep the 5:4:3 ratio of the 0.5/0.4/0.3mm they replace and sit on what that
-scheme printed at the median drawing, so the average weight is unchanged and only
-the spread is gone. Tune them from printed results. All layers are pure black: the
-printer is monochrome, so the former gray hidden line could only dither.
+catalog used landed between 0.5 and 3.1 dots at 360dpi. The printed widths are the
+`*_DOTS` constants in `catalog/render.py`; the tape test that set them is recorded
+there. `_weights_for_geometry()` converts each back into drawing units per drawing.
+All layers are pure black: the printer is monochrome, so the former gray hidden line
+could only dither.
 
 The reference is the slot the app hands a drawing on its DEFAULT label — 12mm
 tape, 35mm long, no QR — which `calculateOptimalImageSize()` makes 11.4 x 10mm.
 The slot is **not square** and the app fits contain-style, so the weights solve
 against `min(slotW/w, slotH/h)`; sizing the pen from the drawing's longer side
 alone made a portrait and a landscape drawing differ by half again on the same
-label. On that reference every drawing prints 1.50 dots exactly. Longer labels
+label. On that reference every drawing prints exactly `VISIBLE_DOTS`. Longer labels
 give a wider slot (22.1mm at 70mm, 32.6mm at 100mm), so a drawing reproduced there
 is larger and its lines print proportionally thicker, up to 2.9x at 100mm — the
 same behaviour as any illustration scaled up. Uniformity is a promise across
@@ -103,6 +101,11 @@ The head view draws the drive mark as a filled black shape with no outline on it
 `docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`, and its centre lines only as
 four stubs outside the head circle. Departures from Table 1 are listed in
 `catalog/ISO6410-DEVIATIONS.md`.
+
+**Families without simplified views keep build123d's default `look_at`,** which tilts and
+slightly stretches their side view (see the comment in `render_two_views`,
+`catalog/render.py`). Aiming them at the axis origin regenerates every such drawing, so it
+waits for the PRs that move those families to simplified views.
 
 For scale: the legacy rasters this catalog replaces measured a median of 1.14
 printed dots, with 72 of 181 under a single dot. A uniform 2 dots was tried and

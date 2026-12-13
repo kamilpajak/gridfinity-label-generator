@@ -1,7 +1,7 @@
 import math
 
 import pytest
-from build123d import Box, Pos
+from build123d import Box, GeomType, Pos
 
 from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
 
@@ -14,6 +14,9 @@ PAN = {**CHEESE, "head": "pan"}
 CSK = {**CHEESE, "head": "countersunk"}
 RAISED = {**CHEESE, "head": "raised", "k": 5.0, "raised_f": 1.5}       # cone k=5, lens to z=6.5
 CROSS = {**CHEESE, "drive": "cross", "drive_m": 8.0, "drive_w": 2.0, "drive_t": 2.0}
+# Domed pan: a dome of radius 12 centred on the axis over a cylindrical rim.
+PAN_DOME = {**CROSS, "head": "pan", "pan_dome_r": 12.0}
+PAN_DOME_RIM = PAN_DOME["k"] - 12.0 + math.sqrt(12.0 ** 2 - (PAN_DOME["dk"] / 2) ** 2)   # 2.944
 
 
 def _solid_at(part, x, y, z, probe=0.5):
@@ -49,14 +52,94 @@ def test_countersunk_cone_removes_outer_head_material_cheese_keeps():
     assert not _solid_at(csk, 7.5, 0.0, 3.0, probe=0.3)            # csk: cone cut away there
 
 
-def test_pan_dome_falls_away_from_the_rim_cheese_keeps():
-    # pan: spherical cap, base r=8 at z=0, apex at z=6. Near the rim at z=5.5 the dome radius is
-    # well under 8, so radius 7 is void where the cheese cylinder is solid. Probe OFF the slot band
-    # (x=7, |x| > drive_w/2; the slot now spans Y) so the center slot does not confound the check.
+def test_pan_top_corner_falls_away_from_the_rim_cheese_keeps():
+    # pan: the top corner is rounded (default radius k/2 = 3, centre at x=4.73, z=3), so at
+    # z=5.5 the head reaches x=6.4 only and radius 7 is void where the cheese cylinder is solid.
+    # Probe OFF the slot band (|x| > drive_w/2; the slot spans Y).
     cheese = slotted_screw(**CHEESE)
     pan = slotted_screw(**PAN)
     assert _solid_at(cheese, 7.0, 0.0, 5.5, probe=0.3)              # cheese: solid near top rim
-    assert not _solid_at(pan, 7.0, 0.0, 5.5, probe=0.3)           # pan: domed away there
+    assert not _solid_at(pan, 7.0, 0.0, 5.5, probe=0.3)           # pan: rounded away there
+
+
+def test_pan_head_has_a_side_wall():
+    part = slotted_screw(**PAN)
+    assert _solid_at(part, PAN["dk"] / 2 - 0.4, 0.0, PAN["k"] / 2)
+
+
+def test_pan_head_keeps_its_envelope():
+    bb = slotted_screw(**PAN).bounding_box()
+    assert round(bb.size.X, 1) == PAN["dk"]
+    assert round(bb.max.Z, 1) == PAN["k"]
+
+
+def test_pan_head_top_is_not_a_full_dome():
+    part = slotted_screw(**PAN)
+    assert not _solid_at(part, PAN["dk"] / 2 - 0.2, 0.0, PAN["k"] - 0.2)
+
+
+def test_slotted_pan_head_has_a_flat_top():
+    # Off the slot band and 4 mm from the axis the flat top is still at z=k; a spherical cap
+    # from the bearing face has already dropped to z=5.0 there.
+    part = slotted_screw(**PAN)
+    assert _solid_at(part, 4.0, 0.0, PAN["k"] - 0.2, probe=0.3)
+
+
+def test_slotted_pan_wall_and_corner_are_one_face():
+    # Two tangent faces would be projected with a seam line across the head in the side view.
+    part = slotted_screw(**PAN, cut_drive=False)
+    curved = [f for f in part.faces()
+              if f.geom_type != GeomType.PLANE and f.bounding_box().min.Z > -1e-6]
+    assert len(curved) == 1
+
+
+def test_pan_corner_radius_sets_how_much_of_the_top_stays_flat():
+    # At x=6.85 a corner of 1.0 (flat top out to x=6.56) is still at z=5.96; the default corner
+    # of k/2 = 3.0 (flat top out to x=4.73) has dropped to z=5.12.
+    sharp = slotted_screw(**{**PAN, "pan_corner_r": 1.0})
+    default = slotted_screw(**PAN)
+    assert _solid_at(sharp, 7.0, 0.0, PAN["k"] - 0.2, probe=0.3)
+    assert not _solid_at(default, 7.0, 0.0, PAN["k"] - 0.2, probe=0.3)
+
+
+def test_domed_pan_head_keeps_its_envelope():
+    bb = slotted_screw(**PAN_DOME, cut_drive=False).bounding_box()
+    assert round(bb.size.X, 1) == PAN_DOME["dk"]
+    assert round(bb.max.Z, 1) == PAN_DOME["k"]
+
+
+def test_domed_pan_head_has_a_cylindrical_rim():
+    part = slotted_screw(**PAN_DOME, cut_drive=False)
+    r = PAN_DOME["dk"] / 2
+    assert _solid_at(part, r - 0.2, 0.0, 0.3, probe=0.3)                 # full radius at the base
+    assert _solid_at(part, r - 0.2, 0.0, PAN_DOME_RIM - 0.3, probe=0.3)  # and at the rim top
+
+
+def test_domed_pan_head_dome_has_the_given_radius():
+    # 5 mm from the axis the radius-12 dome is at z = 6 - 12 + sqrt(144 - 25) = 4.909.
+    part = slotted_screw(**PAN_DOME, cut_drive=False)
+    assert _solid_at(part, 5.0, 0.0, 4.909 - 0.3, probe=0.3)
+    assert not _solid_at(part, 5.0, 0.0, 4.909 + 0.3, probe=0.3)
+    assert not _solid_at(part, PAN_DOME["dk"] / 2 - 0.3, 0.0, PAN_DOME_RIM + 1.0, probe=0.3)
+
+
+def test_slot_cuts_into_the_flat_pan_top():
+    part = slotted_screw(**PAN)
+    floor = PAN["k"] - PAN["drive_t"]                              # 4.0
+    assert not _solid_at(part, 0.0, 0.0, 5.0, probe=0.3)          # void inside the slot on the axis
+    assert not _solid_at(part, 0.0, 4.0, 5.0, probe=0.3)          # and along it, under the flat top
+    assert _solid_at(part, 3.0, 0.0, 5.0, probe=0.3)              # solid off the slot in X
+    assert _solid_at(part, 0.0, 0.0, floor - 0.5, probe=0.3)      # solid below the floor (blind)
+
+
+def test_cross_cuts_into_the_pan_dome():
+    # At z=5.5 the tapered arm still reaches x=3.3, under the dome surface (z=5.62 at x=3).
+    part = slotted_screw(**PAN_DOME)
+    floor = PAN_DOME["k"] - PAN_DOME["drive_t"]                    # 4.0
+    assert not _solid_at(part, 3.0, 0.0, 5.5, probe=0.2)          # void on the +X arm
+    assert not _solid_at(part, 0.0, 3.0, 5.5, probe=0.2)          # void on the +Y arm
+    assert _solid_at(part, 2.1, 2.1, 5.3, probe=0.2)              # solid on the 45-degree diagonal
+    assert _solid_at(part, 0.0, 0.0, floor - 0.5, probe=0.3)      # solid below the floor (blind)
 
 
 def test_raised_lens_adds_material_above_the_cone_top():
@@ -100,6 +183,13 @@ def test_every_head_and_drive_builds_one_solid(head, drive):
     assert len(part.solids()) == 1                                # head + shank fused
 
 
+@pytest.mark.parametrize("base", [CHEESE, CROSS], ids=["slot", "cross"])
+def test_domed_pan_head_builds_one_solid_with_either_drive(base):
+    part = slotted_screw(**{**base, "head": "pan", "pan_dome_r": 12.0})
+    assert part.volume > 0
+    assert len(part.solids()) == 1
+
+
 def test_crown_r_breaks_the_cheese_top_edge():
     plain = slotted_screw(**CHEESE)
     crowned = slotted_screw(**{**CHEESE, "crown_r": 1.0})
@@ -131,6 +221,22 @@ def test_slotted_screw_guards():
     with pytest.raises(ValueError):
         # CHEESE k=6; drive_t=5.95 leaves a 0.05 mm floor < _MIN_FLOOR_MM -> raises
         slotted_screw(**{**CHEESE, "drive_t": 5.95})   # floor below the minimum thickness
+
+
+@pytest.mark.parametrize("bad", [
+    {**CHEESE, "pan_corner_r": 1.0},                     # pan_corner_r is pan-only
+    {**CHEESE, "pan_dome_r": 12.0},                      # pan_dome_r is pan-only
+    {**PAN, "pan_corner_r": 1.0, "pan_dome_r": 12.0},    # one profile, not both
+    {**PAN, "pan_corner_r": 0.0},                        # non-positive corner radius
+    {**PAN, "pan_corner_r": 9.0},                        # corner eats the whole flat top
+    {**PAN, "pan_dome_r": 0.0},                          # non-positive dome radius
+    {**PAN, "pan_dome_r": 7.0},                          # dome radius < dk/2 cannot span the head
+    {**PAN, "pan_dome_r": 8.0},                          # hemisphere taller than k: no rim left
+    {**PAN, "pan_dome_r": 25.0 / 3.0},                   # dome springs from the bearing face
+])
+def test_pan_profile_guards(bad):
+    with pytest.raises(ValueError):
+        slotted_screw(**bad)
 
 
 def test_uncut_drive_keeps_the_slot_material():

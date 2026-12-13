@@ -9,20 +9,22 @@ z=0, built down -Z); the head is built above z=0 so a plain add() fuses head and
 solid.
 
 Flat-topped heads (cheese, countersunk) are one revolve of a straight-segment XZ meridian (the
-deterministic set_screw technique). Domed portions (the pan crown, the raised lens) reuse the
-cap_nut spherical-cap idiom: a Sphere trimmed by a Box to a cap of the required height seated on
-its base circle -- so the crown needs no arc-meridian and no radius parameter (the sphere radius
+deterministic set_screw technique). The pan head is one revolved meridian too, a side wall closed
+by one arc (see ``_PanArc``). The raised lens reuses the cap_nut spherical-cap idiom: a Sphere
+trimmed by a Box to a cap of the required height seated on its base circle (the sphere radius
 is derived, R = (r**2 + h**2) / (2h)). The cross recess is a REPRESENTATIVE tapered-pyramidal icon
 (a lofted four-arm cutter), not the dimensioned ISO 4757 curve. Modelled axis-along-Z: under the
 default camera the front view is the head end view (slot/cross) and the side view is the
 horizontal head+shank elevation.
 """
 import math
+from typing import NamedTuple
 
 from build123d import (
-    BuildPart, BuildSketch, Polygon, Rectangle, Sphere, Box, Plane, Axis, Align, Mode,
-    Locations, add, revolve, loft,
+    BuildPart, BuildSketch, BuildLine, Polygon, Polyline, Line, Rectangle, Sphere, Box, Edge, Wire,
+    Plane, Axis, Align, Mode, Locations, add, revolve, loft, make_face,
 )
+from OCP.BRepAlgo import BRepAlgo
 
 from catalog.models.screw_common import _screw_shank
 
@@ -33,6 +35,9 @@ _CROSS_TAPER = 0.35          # cross floor arm-span as a fraction of the surface
 _SLOT_OVERHANG = 2.0         # slot cutter length past the head diameter, so it spans edge-to-edge
 _SYMBOL_ANGLES_DEG = {"slot": (45.0,), "cross": (45.0, 135.0)}   # ISO 6410-3 Table 1
 _MIN_FLOOR_MM = 0.1          # minimum head metal left below the blind recess floor
+_PAN_WALL_TAPER_DEG = 5.0    # representative: ISO 1580 Figure 1 gives only "max 5 deg"
+_PAN_CORNER_K_RATIO = 0.5    # representative corner radius / k when a pan head is given no radius
+_PAN_MIN_WALL_MM = 0.1       # shortest side wall a pan head keeps below its arc
 
 
 def _spherical_cap(base_r: float, base_z: float, height: float):
@@ -52,8 +57,35 @@ def _spherical_cap(base_r: float, base_z: float, height: float):
     return cap.part
 
 
+class _PanArc(NamedTuple):
+    """The (x, z) arc that closes a pan head above its side wall. It runs from ``start_deg``,
+    where the wall ends, to 90 degrees, where it reaches z = k at x = ``cx``."""
+    cx: float
+    cz: float
+    radius: float
+    start_deg: float
+
+    def at(self, deg: float) -> tuple[float, float]:
+        rad = math.radians(deg)
+        return self.cx + self.radius * math.cos(rad), self.cz + self.radius * math.sin(rad)
+
+
+def _pan_arc(dk: float, k: float, corner_r: float | None, dome_r: float | None) -> _PanArc:
+    """With ``dome_r``: a dome centred on the axis over a cylindrical rim (ISO 7045 Figure 1).
+    Otherwise: a top corner of radius ``corner_r`` (default ``_PAN_CORNER_K_RATIO * k``), tangent
+    to a wall tapered by ``_PAN_WALL_TAPER_DEG`` and to a flat top (ISO 1580 Figure 1)."""
+    if dome_r is not None:
+        return _PanArc(0.0, k - dome_r, dome_r, math.degrees(math.acos(dk / 2.0 / dome_r)))
+    if corner_r is None:
+        corner_r = _PAN_CORNER_K_RATIO * k
+    taper = math.radians(_PAN_WALL_TAPER_DEG)
+    flat_x = dk / 2.0 - k * math.tan(taper) - corner_r * math.tan((math.pi / 2.0 - taper) / 2.0)
+    return _PanArc(flat_x, k - corner_r, corner_r, _PAN_WALL_TAPER_DEG)
+
+
 def _head_solid(head: str, dk: float, k: float, d_shank: float,
-                crown_r: float | None, raised_f: float | None):
+                crown_r: float | None, raised_f: float | None,
+                pan_corner_r: float | None = None, pan_dome_r: float | None = None):
     """The head solid, bearing face on z=0, occupying z in [0, k] (``raised`` extends to
     z = k + raised_f). (x=radius, z=axial) meridians are revolved about Z."""
     r = dk / 2.0
@@ -68,8 +100,25 @@ def _head_solid(head: str, dk: float, k: float, d_shank: float,
                 Polygon(*profile, align=None)
             revolve(axis=Axis.Z, revolution_arc=360)
         return bp.part
-    if head == "pan":                                             # shallow dome from the base circle
-        return _spherical_cap(r, 0.0, k)
+    if head == "pan":
+        arc = _pan_arc(dk, k, pan_corner_r, pan_dome_r)
+        wall_top, top = arc.at(arc.start_deg), (arc.cx, k)
+        side = [Edge.make_line((r, 0.0), wall_top),
+                Edge.make_three_point_arc(wall_top, arc.at((arc.start_deg + 90.0) / 2.0), top)]
+        if pan_dome_r is None:
+            # Wall and corner meet tangent, and build123d 0.11.1 projects the seam between two
+            # tangent faces as a visible line across the head. One edge makes them one face.
+            side = [Edge(BRepAlgo.ConcatenateWireC0_s(Wire(side).wrapped))]
+        with BuildPart() as bp:
+            with BuildSketch(Plane.XZ):
+                with BuildLine():
+                    Polyline((0.0, k), (0.0, 0.0), (r, 0.0))
+                    add(side)
+                    if arc.cx > 0:                                # flat top back to the axis
+                        Line(top, (0.0, k))
+                make_face()
+            revolve(axis=Axis.Z, revolution_arc=360)
+        return bp.part
     # countersunk cone frustum: radius d_shank/2 at z=0 widening to dk/2 at the flush flat top z=k
     profile = [(0.0, 0.0), (d_shank / 2.0, 0.0), (r, k), (0.0, k)]
     with BuildPart() as bp:
@@ -112,14 +161,19 @@ def _drive_cutter(drive: str, dk: float, drive_w: float, drive_t: float,
 def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_shank: float,
                   drive_w: float, drive_t: float, crown_r: float | None = None,
                   raised_f: float | None = None, drive_m: float | None = None,
-                  tip_chamfer: float | None = None, cut_drive: bool = True):
+                  tip_chamfer: float | None = None, cut_drive: bool = True,
+                  pan_corner_r: float | None = None, pan_dome_r: float | None = None):
     """Slotted / cross-recess machine screw: a shaped ``head`` of diameter ``dk`` and height ``k``
     over a smooth shank of diameter ``d_shank`` and ``length`` (optional lead ``tip_chamfer``), with
     a ``drive`` recess of width ``drive_w`` and depth ``drive_t`` cut into the head top. ``head`` is
-    "cheese" (cylinder, optional ``crown_r`` edge break), "pan" (spherical-cap dome), "countersunk"
+    "cheese" (cylinder, optional ``crown_r`` edge break), "pan", "countersunk"
     (flat cone frustum), or "raised" (cone + a ``raised_f`` spherical lens). ``drive`` is "slot"
     (one straight edge-to-edge slot) or "cross" (a representative tapered-pyramidal four-arm recess
     of overall span ``drive_m``). No through bore, no drawn thread.
+
+    The pan head takes at most one radius: ``pan_dome_r`` for a dome over a cylindrical rim,
+    ``pan_corner_r`` (or neither) for a flat top with a rounded corner over a tapered wall. See
+    ``_pan_arc``.
 
     ``cut_drive=False`` returns the same screw with the recess left uncut. It exists for the
     axial view under ISO 6410-3 Table 1 (simplified representation), where the recess is not
@@ -146,6 +200,29 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     if head == "cheese" and crown_r is not None and not (0.0 < crown_r < min(dk / 2.0, k)):
         raise ValueError(
             f"slotted_screw: crown_r {crown_r} must be > 0 and < min(dk/2, k) = {min(dk / 2.0, k)}")
+    if head != "pan" and (pan_corner_r is not None or pan_dome_r is not None):
+        raise ValueError("slotted_screw: pan_corner_r and pan_dome_r apply only to the pan head")
+    if pan_corner_r is not None and pan_dome_r is not None:
+        raise ValueError(
+            "slotted_screw: give pan_corner_r (flat top) or pan_dome_r (domed top), not both")
+    for name, val in (("pan_corner_r", pan_corner_r), ("pan_dome_r", pan_dome_r)):
+        if val is not None and val <= 0:
+            raise ValueError(f"slotted_screw: need {name} > 0, got {val}")
+    if pan_dome_r is not None and pan_dome_r < dk / 2.0:
+        raise ValueError(
+            f"slotted_screw: pan_dome_r {pan_dome_r} must be >= dk/2 = {dk / 2.0} "
+            f"(a dome centred on the axis cannot span the head otherwise)")
+    if head == "pan":
+        arc = _pan_arc(dk, k, pan_corner_r, pan_dome_r)
+        if pan_dome_r is None and arc.cx <= 0:
+            raise ValueError(
+                f"slotted_screw: pan corner radius {arc.radius} leaves no flat top on a head of "
+                f"dk {dk}, k {k}")
+        wall_h = arc.at(arc.start_deg)[1]
+        if wall_h < _PAN_MIN_WALL_MM:
+            raise ValueError(
+                f"slotted_screw: pan radius {arc.radius} leaves a side wall of {wall_h:.3f} "
+                f"(needs >= {_PAN_MIN_WALL_MM}) on a head of dk {dk}, k {k}")
     if drive == "cross":
         if drive_m is None or drive_m <= 0:
             raise ValueError(f"slotted_screw: cross drive needs drive_m > 0, got {drive_m}")
@@ -166,7 +243,7 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
             f"recess (needs drive_t < k - {_MIN_FLOOR_MM} = {k - _MIN_FLOOR_MM})")
 
     shank = _screw_shank(d_shank, length, tip_chamfer)            # z in [-length, 0], validates chamfer
-    head_solid = _head_solid(head, dk, k, d_shank, crown_r, raised_f)
+    head_solid = _head_solid(head, dk, k, d_shank, crown_r, raised_f, pan_corner_r, pan_dome_r)
     top_z = k + raised_f if head == "raised" else k              # head's maximum-Z plane
     cutter = _drive_cutter(drive, dk, drive_w, drive_t, drive_m, top_z)
     with BuildPart() as bp:

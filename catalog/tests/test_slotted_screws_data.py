@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from catalog.schema import validate_entry
@@ -21,6 +22,8 @@ _BASE_HEAD_DRIVE = {
     "iso7047": ("raised", "cross"),
 }
 _DIN964_M10_SLOT_DEPTH_MM = (4.0, 4.6)       # tabulated t min / max, from the lens apex
+# The radius each pan base carries: ISO 1580 rounds the top corner, ISO 7045 domes the top.
+_PAN_RADIUS_FIELD = {"din85": "pan_corner_r", "iso7045": "pan_dome_r"}
 
 
 def test_every_slotted_screw_entry_validates_and_builds():
@@ -68,6 +71,36 @@ def test_din964_slot_depth_is_inside_the_tabulated_range():
     shape = json.loads(DATA.read_text())["din964"]["shape"]
     t_min, t_max = _DIN964_M10_SLOT_DEPTH_MM
     assert t_min <= shape["drive_t"] <= t_max
+
+
+def test_pan_bases_carry_the_radius_of_their_own_profile():
+    entries = json.loads(DATA.read_text())
+    for sid, field in _PAN_RADIUS_FIELD.items():
+        given = {f for f in _PAN_RADIUS_FIELD.values() if f in entries[sid]["shape"]}
+        assert given == {field}, f"{sid}: expected only {field}, got {sorted(given)}"
+
+
+def test_pan_heads_keep_the_tabulated_dk_and_k():
+    entries = json.loads(DATA.read_text())
+    for sid in _PAN_RADIUS_FIELD:
+        shape = entries[sid]["shape"]
+        bb = build_part("slotted_screw", {**shape, "cut_drive": False}).bounding_box()
+        assert round(bb.size.X, 1) == shape["dk"], f"{sid}: head diameter"
+        assert round(bb.max.Z, 1) == shape["k"], f"{sid}: head height"
+
+
+def test_pan_recess_removes_head_material():
+    entries = json.loads(DATA.read_text())
+    for sid in _PAN_RADIUS_FIELD:
+        shape = entries[sid]["shape"]
+        cut = build_part("slotted_screw", shape)
+        uncut = build_part("slotted_screw", {**shape, "cut_drive": False})
+        assert cut.volume < uncut.volume, f"{sid}: the recess cut nothing"
+
+
+def test_slotted_pan_source_calls_the_wall_taper_representative():
+    source = json.loads(DATA.read_text())["din85"]["source"].lower()
+    assert re.search(r"taper[^.]*representative", source)
 
 
 def test_every_entry_is_sourced_and_verified():

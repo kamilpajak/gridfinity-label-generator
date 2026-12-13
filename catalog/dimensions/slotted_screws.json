@@ -34,17 +34,18 @@
 			"length": 30.0,
 			"d_shank": 10.0,
 			"drive_w": 2.5,
-			"drive_t": 2.6
+			"drive_t": 2.6,
+			"pan_corner_r": 3.0
 		},
 		"hardwareType": "screw",
-		"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 — M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0 and k=6.0 tabulated, cross-checked across four public tables (fasteners.eu DIN 85, Vidasan DIN 85/ISO 1580, Torqbolt ISO 1580, Fuller Fasteners DIN 85 — all give dk max 20.0, k max 6.0 for M10; the 16 mm dk is the M8 row). Slot width n=drive_w=2.5 and slot depth t=drive_t=2.6 tabulated (Ferrobolt DIN 85, t range 2.56-2.81). The pan head is drawn as a shallow spherical-cap dome of height k (a representative envelope of the tabulated dk/k). d_shank=10.0 (M10 major).",
+		"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 — M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0, k=6.0 and the top corner radius rf=pan_corner_r=3.0 tabulated, cross-checked across the ISO 1580:2011 Table 1 preview, the Ferrobend DIN 85 table and the Vidasan DIN 85 / ISO 1580 table (the last two print rf as rt; the 16 mm dk is the M8 row). The head is drawn the way ISO 1580:2011 Figure 1 and the December 1972 DIN 85 sheet draw it: a flat top, a top corner rounded with rf, and a side wall that widens toward the bearing face, where it reaches dk. The wall taper of 5 degrees is representative: both drawings give only a maximum of 5 degrees and no table gives a value. The flat top diameter (about 13.5) is not tabulated; it follows from dk, k, rf and that taper. Slot width n=drive_w=2.5 is the tabulated nominal (cut slot 2.56-2.81). Slot depth t=drive_t=2.6 lies inside the tabulated range: t min 2.4 (ISO 1580:2011 preview, Ferrobend, Vidasan), 2.4-3.0 in the 1972 DIN 85 sheet. d_shank=10.0 (M10 major).",
 		"verified": true,
 		"designations": [{ "system": "DIN", "code": "85" }]
 	},
 	"iso1580": {
 		"alias_of": "din85",
 		"hardwareType": "screw",
-		"source": "ISO 1580 slotted pan head, M10 — same envelope as DIN 85 (dk=20.0, k=6.0), aliases the DIN base. Confirmed vs Vidasan DIN 85/ISO 1580 + Torqbolt ISO 1580 tables.",
+		"source": "ISO 1580 slotted pan head, M10 — same head as DIN 85 (dk=20.0, k=6.0, top corner radius rf=3.0), aliases the DIN base. Confirmed vs the ISO 1580:2011 Table 1 preview and the Vidasan DIN 85 / ISO 1580 table.",
 		"verified": true,
 		"designations": [{ "system": "ISO", "code": "1580" }]
 	},
@@ -108,17 +109,18 @@
 			"d_shank": 10.0,
 			"drive_w": 2.8,
 			"drive_t": 5.5,
-			"drive_m": 10.1
+			"drive_m": 10.1,
+			"pan_dome_r": 16.0
 		},
 		"hardwareType": "screw",
-		"source": "ISO 7045 / DIN 7985 cross-recess (Phillips/Pozidriv) pan head machine screw, M10 x 30 (representative length; M10, not M12). dk=20.0 and k=7.5 tabulated, cross-checked across Vipa (ISO 7045/DIN 7985), Wanhong (ISO 7045 pan cross) and Fuller Fasteners ISO 7045 tables (all dk max 20.0, k max 7.5 for M10). Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.1 is the tabulated surface reference diameter (type H, ISO 4757/ISO 7045) and drive_t=5.5 the recess penetration (ISO 7721 range ~5.2-5.8, mid). drive_w=2.8 is a representative recess arm width (ISO 4757 does not tabulate a simple arm width). The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
+		"source": "ISO 7045 / DIN 7985 cross-recess (Phillips/Pozidriv) pan head machine screw, M10 x 30 (representative length; M10, not M12). dk=20.0, k=7.5 and the dome radius rf=pan_dome_r=16.0 (rf approx) tabulated, cross-checked across the ISO 7045:2011 Table 1 preview, the IS 7483:2005 reproduction of the ISO 7045 table and the FreeCAD Fasteners Workbench ISO 7045 table. The head is drawn the way ISO 7045:2011 Figure 1 draws it: a cylindrical rim rising from the bearing face, closed by a dome of radius rf centred on the screw axis. The rim height (3.99) is not tabulated for ISO 7045; it follows from dk, k and rf. The dome meets the rim at a sharp corner: Figure 1 shows a small blend there, but no table gives its radius, so it is not drawn. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.1 is the tabulated type H reference diameter (m ref) and drive_t=5.5 the middle of the tabulated type H penetration 5.2-5.8 (both ISO 7045:2011 Table 1). drive_w=2.8 is a representative recess arm width (ISO 4757 does not tabulate a simple arm width). The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
 		"verified": true,
 		"designations": [{ "system": "ISO", "code": "7045" }]
 	},
 	"din7985": {
 		"alias_of": "iso7045",
 		"hardwareType": "screw",
-		"source": "DIN 7985 cross-recess pan head, M10 — same envelope as ISO 7045 (dk=20.0, k=7.5, cross recess No. 4), aliases the ISO base. Confirmed vs Vipa ISO 7045/DIN 7985 + Fuller ISO 7045 tables.",
+		"source": "DIN 7985 cross-recess pan head, M10 — the DIN counterpart of ISO 7045 (Würth DIN-EN-ISO conversion table), aliases the ISO base. dk=20.0, nominal k=7.5 and cross recess No. 4 are common to both (fasteners.eu and Aramfix DIN 7985 tables). DIN 7985 tabulates a flatter dome, rf approx 20 against 16, and so a taller cylindrical rim, v approx 4.8 against the 3.99 drawn here: the drawing shows the ISO 7045 head, whose rim ends 0.8 mm lower than on a DIN 7985 head.",
 		"verified": true,
 		"designations": [{ "system": "DIN", "code": "7985" }]
 	},

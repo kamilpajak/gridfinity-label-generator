@@ -21,14 +21,14 @@ decides before any screw family is marked ready.
 `D` is the head diameter. All sizes are fractions of `D` with a floor in printed dots;
 the floor wins on small heads. "Solid" means a filled black shape with no outline.
 
-| Drive | Mark | Size |
-| --- | --- | --- |
-| Slot | Solid band at 45 degrees, running from rim to rim and cut off by the head circle | width `max(4.5 dots, 0.16 D)` |
-| Cross recess, type not stated | Solid ×: two bars crossing at the centre, turned 45 degrees | each bar `0.56 D` long, `max(4.0 dots, 0.16 D)` wide |
-| Hexagon socket | Hollow hexagon outline, one corner up | across corners `0.62 D`, drawn with the visible pen (2.5 dots) |
-| Hexalobular socket (Torx) | Solid six-lobe shape, one lobe up | outer size `A = 0.70 D` (see below) |
-| Phillips (type H) | Solid upright four-wing star, wings tapering to the tips | designed, not used yet |
-| Pozidriv (type Z) | Solid upright plus with four short 45-degree ticks between the arms | designed, not used yet |
+| Drive                         | Mark                                                                             | Size                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Slot                          | Solid band at 45 degrees, running from rim to rim and cut off by the head circle | width `max(4.5 dots, 0.16 D)`                                  |
+| Cross recess, type not stated | Solid ×: two bars crossing at the centre, turned 45 degrees                      | each bar `0.56 D` long, `max(4.0 dots, 0.16 D)` wide           |
+| Hexagon socket                | Hollow hexagon outline, one corner up                                            | across corners `0.62 D`, drawn with the visible pen (2.5 dots) |
+| Hexalobular socket (Torx)     | Solid six-lobe shape, one lobe up                                                | outer size `A = 0.70 D` (see below)                            |
+| Phillips (type H)             | Solid upright four-wing star, wings tapering to the tips                         | designed, not used yet                                         |
+| Pozidriv (type Z)             | Solid upright plus with four short 45-degree ticks between the arms              | designed, not used yet                                         |
 
 The slot band rises to the right, the same direction as the 45-degree slot line drawn
 today. The × is the cross of Table 1 rows 5, 7 and 9, drawn at recess width instead of

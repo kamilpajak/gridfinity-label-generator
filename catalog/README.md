@@ -44,10 +44,10 @@ app will offer. The flag comes from the entry's family in `catalog/models/_regis
 - An unthreaded family is ready.
 - A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
   family there only when both of its views follow ISO 6410-3 Table 1. The set is empty
-  today: the slotted screws are drawn in simplified views, but no family draws thread
-  lines yet. They come in step A3 of roadmap batch A, which takes them from batch D (both
-  in the roadmap's ISO 6410-3 section); whether a family can be ready without them is the
-  open roadmap decision on the meaning of "follows ISO 6410-3".
+  today: the slotted, socket, set and shoulder screws are drawn in simplified views, but
+  no family draws thread lines yet. They come in step A3 of roadmap batch A, which takes
+  them from batch D (both in the roadmap's ISO 6410-3 section); whether a family can be
+  ready without them is the open roadmap decision on the meaning of "follows ISO 6410-3".
 - An alias entry takes `ready` from its base drawing.
 
 `build_catalog` writes the flag, so rebuild the catalog after changing either set. Also add
@@ -88,19 +88,21 @@ full-size sheet: the width here is a printer setting being tuned, and tying the
 rhythm to it collapsed 69 of 125 axes into a solid line when the pen went from
 0.2 to 0.3mm.
 
-**`slotted_screw` is drawn in simplified views (ISO 6410-3:2021 Table 1).** A family
-listed in `SIMPLIFIED_VIEWS` (`catalog/models/_registry.py`) hands the renderer a
-`SimplifiedViews` object (`catalog/views.py`): the part for each view (for the slotted
-screws, the screw with its recess uncut and without chamfers or screw-end shape), a drive
-mark for the head view and straight side-view symbols. Both views then drop their hidden
-edges, and both cameras aim at the axis origin, so the side frame is exactly
-`u = -z, v = x`. Families not in the dict are projected as they are, with hidden lines.
+**`slotted_screw`, `socket_screw`, `set_screw` and `shoulder_screw` are drawn in
+simplified views (ISO 6410-3:2021 Table 1).** A family listed in `SIMPLIFIED_VIEWS`
+(`catalog/models/_registry.py`) hands the renderer a `SimplifiedViews` object
+(`catalog/views.py`): the part for each view (the screw with its recess or socket uncut and
+without chamfers or edge breaks; a set screw keeps its point, see the deviation register), a
+drive mark for the head view and straight side-view symbols (cross-recess lines, or a
+socket pocket from `socket_pocket`). Both views then drop their hidden edges, and both
+cameras aim at the axis origin, so the side frame is exactly `u = -z, v = x`. Families not
+in the dict are projected as they are, with hidden lines.
 
-The head view draws the drive mark as a filled black shape with no outline on its own
-`Solid` layer, sized for print as decided in
-`docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`, and its centre lines only as
-four stubs outside the head circle. Departures from Table 1 are listed in
-`catalog/ISO6410-DEVIATIONS.md`.
+The head view draws the drive mark sized for print as decided in
+`docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`: a slot, cross or hexalobular
+mark as a filled black shape with no outline on its own `Solid` layer, a hexagon socket as
+an outline on `Visible`. Its centre lines are only four stubs outside the head circle.
+Departures from Table 1 are listed in `catalog/ISO6410-DEVIATIONS.md`.
 
 **Families without simplified views keep build123d's default `look_at`,** which tilts and
 slightly stretches their side view (see the comment in `render_two_views`,

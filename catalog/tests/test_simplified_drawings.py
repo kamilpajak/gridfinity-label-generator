@@ -43,8 +43,12 @@ def test_simplified_drawings_have_no_hidden_lines(family):
 
 @pytest.mark.parametrize("family", sorted(SIMPLIFIED_VIEWS))
 def test_simplified_drawings_have_a_filled_drive_mark(family):
+    def filled(group) -> bool:
+        return (bool(_elements(group)) and group.get("fill") == "rgb(0,0,0)"
+                and group.get("stroke") == "none")
+
     without_mark = [svg for svg in _base_drawings(family)
-                    if not _elements(_groups(svg).get("Solid"))]
+                    if not filled(_groups(svg).get("Solid"))]
 
     assert without_mark == []
 

@@ -399,6 +399,26 @@ def test_render_without_views_matches_the_committed_drawing_byte_for_byte(tmp_pa
     assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
 
 
+# Committed base drawings in simplified views: one slot head and one cross-recess head.
+_SIMPLIFIED_IDS = ("din84", "iso7046")
+
+
+@pytest.mark.parametrize("sid", _SIMPLIFIED_IDS)
+def test_render_with_simplified_views_matches_the_committed_drawing_byte_for_byte(
+        tmp_path: Path, sid):
+    from catalog.build_catalog import _load_dimensions
+    from catalog.models._registry import build_part, simplified_views
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    entry = _load_dimensions("catalog/dimensions")[sid]
+    out = tmp_path / f"{sid}.svg"
+    render_two_views(build_part(entry["family"], entry["shape"]),
+                     preset_for_hardware_type(entry["hardwareType"]), str(out),
+                     views=simplified_views(entry["family"], entry["shape"]))
+
+    assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
+
+
 def test_side_point_maps_the_model_axis_onto_the_side_view():
     from catalog.views import side_point, side_segment
 

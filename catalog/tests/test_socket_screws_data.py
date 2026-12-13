@@ -56,9 +56,9 @@ def test_no_socket_screw_source_names_a_private_catalogue():
             assert tok not in low, f"{sid}: source names forbidden token '{tok}'"
 
 
-# Family 3 (socket low-head + Torx cheese). Three new bases: din6912 low-head cap (dk=18,k=7,hex
-# socket 10); din7984 low-head cap (dk=18,k=7,hex socket 8) — same external head, the socket size is
-# the drawn difference. iso14580 Torx cheese (dk=16,k=6,lobular) drawn at M10 (ISO 14580 has no M12).
+# Family 3 (socket low-head + Torx cheese). Three new bases: din6912 low-head cap (dk=18,k=7.5,hex
+# socket 10); din7984 low-head cap (dk=18,k=7,hex socket 8). iso14580 Torx cheese (dk=16,k=6.9,
+# lobular) drawn at M10 (ISO 14580 has no M12).
 # din912i/iso4762p are the standard cap -> iso4762 (the real base, not the din912 alias).
 _SOCKET_LOWHEAD_ALIASES = {
     "din7984i": "din7984", "din912i": "iso4762", "iso4762p": "iso4762",
@@ -71,18 +71,17 @@ def test_din6912_and_din7984_are_lowhead_bases_differing_by_socket():
         assert sid in entries and "alias_of" not in entries[sid]          # real drawing, not alias
         assert entries[sid]["family"] == "socket_screw"
         assert entries[sid]["hardwareType"] == "screw"
-        assert entries[sid]["shape"]["dk"] == 18.0                        # same external head...
-        assert entries[sid]["shape"]["k"] == 7.0                          # ...low head (std cap is 12)
+        assert entries[sid]["shape"]["dk"] == 18.0                        # same head diameter
         assert entries[sid]["shape"]["drive"] == "hex"
         build_part(entries[sid]["family"], entries[sid]["shape"])         # builds without raising
-    assert entries["din6912"]["shape"]["socket_af"] == 10.0               # the drawn difference
+    assert entries["din6912"]["shape"]["k"] == 7.5                        # low head (std cap is 12)
+    assert entries["din7984"]["shape"]["k"] == 7.0
+    assert entries["din6912"]["shape"]["socket_af"] == 10.0
     assert entries["din7984"]["shape"]["socket_af"] == 8.0
 
 
 def test_din6912_and_din7984_produce_different_drawings():
-    # The external envelope (dk=18, k=7) is identical; the ONLY drawn difference is the hex socket
-    # size (socket_af 10 vs 8). Proving the built solids differ is what justifies two separate bases
-    # rather than an alias — a larger socket removes more head metal, so the volumes must differ.
+    # Same dk=18; head height (7.5 vs 7) and hex socket (10 vs 8) differ, so the solids must differ.
     entries = json.loads(DATA.read_text())
     part_6912 = build_part(entries["din6912"]["family"], entries["din6912"]["shape"])
     part_7984 = build_part(entries["din7984"]["family"], entries["din7984"]["shape"])
@@ -96,7 +95,7 @@ def test_iso14580_is_a_lobular_cheese_base():
     assert entries["iso14580"]["hardwareType"] == "screw"
     assert entries["iso14580"]["shape"]["drive"] == "lobular"
     assert entries["iso14580"]["shape"]["dk"] == 16.0                     # M10 cheese head (no M12)
-    assert entries["iso14580"]["shape"]["k"] == 6.0
+    assert entries["iso14580"]["shape"]["k"] == 6.9                      # k max, ISO 14580 M10
     build_part(entries["iso14580"]["family"], entries["iso14580"]["shape"])
 
 
@@ -152,3 +151,28 @@ def test_cskbtn_aliases_resolve_to_a_real_base_without_chaining():
         assert base_id in entries and "alias_of" not in entries[base_id], \
             f"{base_id} must be a real non-alias base (no chaining)"
         assert entries[alias_id]["hardwareType"] == "screw"
+
+
+# Socket depth t (min, max) as tabulated for the drawn size: ISO 14579 M12, DIN 7984 M12, DIN 7991
+# M12, ISO 7380-1 M12, ISO 14580 M10. The side view draws the pocket floor at this depth.
+_TABULATED_SOCKET_DEPTH = {
+    "iso14579": (4.82, 5.21), "din7984": (4.85, 5.15), "din7991": (4.3, 4.6),
+    "iso7380": (4.16, 4.61), "iso14580": (3.04, 3.43),
+}
+
+
+def test_socket_depth_lies_in_the_tabulated_range():
+    entries = json.loads(DATA.read_text())
+    for sid, (t_min, t_max) in _TABULATED_SOCKET_DEPTH.items():
+        depth = entries[sid]["shape"]["socket_depth"]
+        assert t_min <= depth <= t_max, f"{sid}: socket_depth {depth} outside [{t_min}, {t_max}]"
+
+
+# A lobular socket_af is the tabulated recess size A, so the pocket reaches the lobe tip at A / 2.
+_TABULATED_LOBULAR_A = {"iso14579": 11.35, "iso14580": 8.95}
+
+
+def test_lobular_socket_size_is_the_tabulated_recess_size():
+    entries = json.loads(DATA.read_text())
+    for sid, size_a in _TABULATED_LOBULAR_A.items():
+        assert entries[sid]["shape"]["socket_af"] == size_a, sid

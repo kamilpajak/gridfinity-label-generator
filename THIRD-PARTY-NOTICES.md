@@ -57,13 +57,15 @@ from the relevant publisher (e.g. [DIN Media](https://www.dinmedia.de/),
 
 ## Reference geometry — FreeCAD Fasteners Workbench (LGPL)
 
-The DIN 315 wing-nut profile construction in `catalog/models/wing_nut.py`, and the
-representative hexalobular (Torx) socket recess in `catalog/models/socket_screw.py`, were
+The DIN 315 wing-nut profile construction in `catalog/models/wing_nut.py`, the
+representative hexalobular (Torx) socket recess in `catalog/models/socket_screw.py`, and the
+two pan head profiles in `catalog/models/slotted_screw.py` were
 informed by the open-source [FreeCAD Fasteners Workbench](https://github.com/shaise/FreeCAD_FastenersWB),
 licensed under the GNU Lesser General Public License (LGPL), and by the ISO 10664 hexalobular
 form. The build123d implementations in this project are our own; the wing-nut geometry is
-dictated by the DIN 315 standard and the Torx recess is a representative icon (not the
-dimensioned ISO 10664 curve). No FreeCAD source code is copied into or bundled with this project.
+dictated by the DIN 315 standard, the Torx recess is a representative icon (not the
+dimensioned ISO 10664 curve), and the pan heads follow the figures and tables of ISO 1580 and
+ISO 7045. No FreeCAD source code is copied into or bundled with this project.
 
 ---
 

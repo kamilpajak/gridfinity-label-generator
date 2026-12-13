@@ -916,8 +916,8 @@
 			"alias_of": "iso7045",
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "efd5249f471ecb735a350e20a87df672cd9119ac4db33ea118a4de4455725bc9",
-			"source": "DIN 7985 cross-recess pan head, M10 \u2014 same envelope as ISO 7045 (dk=20.0, k=7.5, cross recess No. 4), aliases the ISO base. Confirmed vs Vipa ISO 7045/DIN 7985 + Fuller ISO 7045 tables.",
+			"sha256": "a858e65d6c5a0b95be771a35b2c067f6d96d2472a06917bcb69a9366449d550b",
+			"source": "DIN 7985 cross-recess pan head, M10 \u2014 the DIN counterpart of ISO 7045 (W\u00fcrth DIN-EN-ISO conversion table), aliases the ISO base. dk=20.0, nominal k=7.5 and cross recess No. 4 are common to both (fasteners.eu and Aramfix DIN 7985 tables). DIN 7985 tabulates a flatter dome, rf approx 20 against 16, and so a taller cylindrical rim, v approx 4.8 against the 3.99 drawn here: the drawing shows the ISO 7045 head, whose rim ends 0.8 mm lower than on a DIN 7985 head.",
 			"svg": "iso7045.svg"
 		},
 		"din7990": {
@@ -992,8 +992,8 @@
 		"din85": {
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "1c947cd9937059b668ce90688addd48219bdf0eb31f127d78d5e50da8e76ee5b",
-			"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 \u2014 M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0 and k=6.0 tabulated, cross-checked across four public tables (fasteners.eu DIN 85, Vidasan DIN 85/ISO 1580, Torqbolt ISO 1580, Fuller Fasteners DIN 85 \u2014 all give dk max 20.0, k max 6.0 for M10; the 16 mm dk is the M8 row). Slot width n=drive_w=2.5 and slot depth t=drive_t=2.6 tabulated (Ferrobolt DIN 85, t range 2.56-2.81). The pan head is drawn as a shallow spherical-cap dome of height k (a representative envelope of the tabulated dk/k). d_shank=10.0 (M10 major).",
+			"sha256": "ce3eb9ec212e7909f338d8dd6cea8798e3f167fc0e24b2f9cb39696e36618014",
+			"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 \u2014 M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0, k=6.0 and the top corner radius rf=pan_corner_r=3.0 tabulated, cross-checked across the ISO 1580:2011 Table 1 preview, the Ferrobend DIN 85 table and the Vidasan DIN 85 / ISO 1580 table (the last two are the ISO 1580 table under a DIN 85 heading and print rf as rt; the 16 mm dk is the M8 row). The December 1972 DIN 85 sheet (English edition, public reproduction by Kishor Industries) gives the same dk and k and the corner radius as a range, r1 2 to 4, of which 3.0 is the middle. The head is drawn the way ISO 1580:2011 Figure 1 and that 1972 sheet draw it: a flat top, a top corner rounded with rf, and a side wall that widens toward the bearing face, where it reaches dk. Wall, corner and flat top meet tangent, so the two rings between them are not drawn as edges. The wall taper of 5 degrees is representative: both drawings give only a maximum of 5 degrees and no table gives a value. The flat top diameter (about 13.5) is not tabulated; it follows from dk, k, rf and that taper. Slot width n=drive_w=2.5 is the tabulated nominal (cut slot 2.56-2.81). Slot depth t=drive_t=2.6 lies inside the tabulated range: t min 2.4 (ISO 1580:2011 preview, Ferrobend, Vidasan), 2.4-3.0 in the 1972 DIN 85 sheet. d_shank=10.0 (M10 major).",
 			"svg": "din85.svg"
 		},
 		"din9021": {
@@ -1245,6 +1245,13 @@
 			"source": "DIN 963 / ISO 2009 slotted countersunk (flat) head machine screw, M10 x 30 (representative length; M10, not M12). dk=18.0 (max top diameter) and k=5.0 (head height) tabulated, cross-checked against the Westfield Fasteners DIN 963 table and the Ratnamani DIN 963 table. Slot width n=drive_w=2.5 (tabulated range 2.0-2.6) and slot depth t=drive_t=2.3 (tabulated range 2.0-2.6, mid). The head is drawn as a straight cone frustum from the M10 major (d_shank=10.0) at the bearing plane to the tabulated dk=18.0 over the tabulated k=5.0; the true countersink is 90 degrees, so the envelope cone angle is representative (it preserves the tabulated dk and k rather than the exact angle). d_shank=10.0 (M10 major).",
 			"svg": "din963.svg"
 		},
+		"din964": {
+			"family": "slotted_screw",
+			"ready": false,
+			"sha256": "fe6a07cc346d5c5f8b1bad698c39f0fe738204b1fb4015f1f146532358cf0323",
+			"source": "DIN 964 / ISO 2010 slotted raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). dk=18.0, countersunk head height k=5.0 and raised-lens height raised_f=2.5 (f approx) tabulated, cross-checked against the Fuller Fasteners DIN 964 table and the TaurusFix DIN 964 M10 sheet (the Vidasan DIN 964 table agrees on dk but prints its f and k rows swapped from M5 up). Slot width n=drive_w=2.5 is the tabulated nominal (cut slot 2.56-2.81). Slot depth t=drive_t=4.3 is the middle of the tabulated range 4.0-4.6 (Fuller Fasteners, Vidasan, TaurusFix); t is measured from the apex of the lens, where the slot is cut from. The lens is a spherical cap of height raised_f over dk, so its radius (17.45) is representative: the tabulated rf approx 20 and f approx 2.5 cannot both hold over dk=18.0. The cone is the DIN 963 frustum (representative angle; the true countersink is 90 degrees). d_shank=10.0 (M10 major).",
+			"svg": "din964.svg"
+		},
 		"din965": {
 			"alias_of": "iso7046",
 			"family": "slotted_screw",
@@ -1254,11 +1261,12 @@
 			"svg": "iso7046.svg"
 		},
 		"din966": {
+			"alias_of": "iso7047",
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "a56ec717d147f465b9a183054b014a5e50548f943cecb922d899e7d2a9887b57",
-			"source": "DIN 966 / ISO 2010 slotted raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). dk=18.0 and countersunk head height k=5.0 tabulated (Vidasan DIN 966/ISO 7047 table for dk; Westfield / Ratnamani DIN 963 tables for k, shared with DIN 963 at M10). Raised-lens height raised_f=2.5 tabulated nominal (Vidasan DIN 966, f nominal ~2.5, max 5.0). Slot width n=drive_w=2.5 and depth t=drive_t=2.3 as DIN 963 M10 (tabulated ranges 2.0-2.6). The cone is the DIN 963 frustum (representative angle) with a spherical-cap lens of height raised_f on top. d_shank=10.0 (M10 major).",
-			"svg": "din966.svg"
+			"sha256": "6708e3dc02e272ce646ff8135da03041ba6c3f3efca118907cd1d1561873f532",
+			"source": "DIN 966 cross-recess raised countersunk (oval) head, M10 \u2014 DIN 966 is the cross-recessed raised countersunk screw (the slotted one is DIN 964), the DIN counterpart of ISO 7047; aliases the ISO base. Confirmed vs the Aspen Fasteners DIN 966 sheet and the Westfield Fasteners DIN 966 table (the W\u00fcrth DIN-EN-ISO conversion table and Vidasan DIN 966 / ISO 7047 pair the two numbers). The drawing shows the ISO 7047 head. DIN 966 tabulates it differently at M10: dk 18.0 against 18.3, f approx 2.5 against 2.3 and recess width m approx 10.0 against 10.4 (Westfield Fasteners and Ferrobend DIN 966 tables); k=5.0 and recess No. 4 are common to both. W\u00fcrth marks the pair as interchangeable with limits for that reason.",
+			"svg": "iso7047.svg"
 		},
 		"din979": {
 			"family": "castle_nut",
@@ -1413,8 +1421,8 @@
 			"alias_of": "din85",
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "1c947cd9937059b668ce90688addd48219bdf0eb31f127d78d5e50da8e76ee5b",
-			"source": "ISO 1580 slotted pan head, M10 \u2014 same envelope as DIN 85 (dk=20.0, k=6.0), aliases the DIN base. Confirmed vs Vidasan DIN 85/ISO 1580 + Torqbolt ISO 1580 tables.",
+			"sha256": "ce3eb9ec212e7909f338d8dd6cea8798e3f167fc0e24b2f9cb39696e36618014",
+			"source": "ISO 1580 slotted pan head, M10 \u2014 same head as DIN 85 (dk=20.0, k=6.0, top corner radius rf=3.0), aliases the DIN base. Confirmed vs the ISO 1580:2011 Table 1 preview and the Vidasan DIN 85 / ISO 1580 table.",
 			"svg": "din85.svg"
 		},
 		"iso2009": {
@@ -1426,12 +1434,12 @@
 			"svg": "din963.svg"
 		},
 		"iso2010": {
-			"alias_of": "din966",
+			"alias_of": "din964",
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "a56ec717d147f465b9a183054b014a5e50548f943cecb922d899e7d2a9887b57",
-			"source": "ISO 2010 slotted raised countersunk head, M10 \u2014 same screw as DIN 966 (dk~18, k=5.0, raised lens), aliases the DIN base. Confirmed vs Vidasan DIN 966/ISO 7047 + DIN 963 M10 tables.",
-			"svg": "din966.svg"
+			"sha256": "fe6a07cc346d5c5f8b1bad698c39f0fe738204b1fb4015f1f146532358cf0323",
+			"source": "ISO 2010 slotted raised countersunk head, M10 \u2014 the ISO counterpart of DIN 964 (W\u00fcrth DIN-EN-ISO conversion table; Vidasan DIN 964 / ISO 2010), aliases the DIN base. ISO 2010 tabulates dk max 18.3, f approx 2.3 and t 3.8-4.4 against 18.0, 2.5 and 4.0-4.6 in DIN 964 (ISO 2010:2011 Table 1 preview; TaurusFix and Fasten.it ISO 2010 tables): differences of at most 0.3 mm, negligible at envelope scale; k=5.0 in both.",
+			"svg": "din964.svg"
 		},
 		"iso21670": {
 			"family": "flange_nut",
@@ -1643,8 +1651,8 @@
 		"iso7045": {
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "efd5249f471ecb735a350e20a87df672cd9119ac4db33ea118a4de4455725bc9",
-			"source": "ISO 7045 / DIN 7985 cross-recess (Phillips/Pozidriv) pan head machine screw, M10 x 30 (representative length; M10, not M12). dk=20.0 and k=7.5 tabulated, cross-checked across Vipa (ISO 7045/DIN 7985), Wanhong (ISO 7045 pan cross) and Fuller Fasteners ISO 7045 tables (all dk max 20.0, k max 7.5 for M10). Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.1 is the tabulated surface reference diameter (type H, ISO 4757/ISO 7045) and drive_t=5.5 the recess penetration (ISO 7721 range ~5.2-5.8, mid). drive_w=2.8 is a representative recess arm width (ISO 4757 does not tabulate a simple arm width). The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
+			"sha256": "a858e65d6c5a0b95be771a35b2c067f6d96d2472a06917bcb69a9366449d550b",
+			"source": "ISO 7045 / DIN 7985 cross-recess (Phillips/Pozidriv) pan head machine screw, M10 x 30 (representative length; M10, not M12). dk=20.0, k=7.5 and the dome radius rf=pan_dome_r=16.0 (rf approx) tabulated, cross-checked across the ISO 7045:2011 Table 1 preview, the IS 7483:2005 reproduction of the ISO 7045 table and the FreeCAD Fasteners Workbench ISO 7045 table. The head is drawn the way ISO 7045:2011 Figure 1 draws it: a cylindrical rim rising from the bearing face, closed by a dome of radius rf centred on the screw axis. The rim height (3.99) is not tabulated for ISO 7045; it follows from dk, k and rf. The dome meets the rim at a sharp corner: Figure 1 shows a small blend there, but no table gives its radius, so it is not drawn. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.1 is the tabulated type H reference diameter (m ref) and drive_t=5.5 the middle of the tabulated type H penetration 5.2-5.8 (both ISO 7045:2011 Table 1). drive_w=2.8 is a representative recess arm width (ISO 4757 does not tabulate a simple arm width). The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
 			"svg": "iso7045.svg"
 		},
 		"iso7046": {
@@ -1657,8 +1665,8 @@
 		"iso7047": {
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "ac5ed2b9859b31d34b0708b523993696f2200c95a303985a3f8f97ba9814c171",
-			"source": "ISO 7047 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). Ships with NO DIN alias: the historical DIN cross raised-countersunk (DIN 966 form H) was withdrawn/merged and din966 is the slotted raised base here, so there is no clean current 1:1 DIN number (a deliberate skip, like DIN 562 / DIN 80701). dk=18.3 and countersunk head height k=5.0 tabulated as the ISO common head style shared with ISO 7046 / ISO 2009 (cross-checked BSN + Lubker + Fasten.it ISO 7046-1 / ISO 2009 M10 rows). Raised-lens height raised_f=2.5 (DIN 966 / ISO 7047 equivalence, Vidasan). Cross recess ISO 4757 No. 4: drive_m=10.1 surface reference diameter; drive_t=4.0 representative depth < k=5.0; drive_w=2.8 representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
+			"sha256": "6708e3dc02e272ce646ff8135da03041ba6c3f3efca118907cd1d1561873f532",
+			"source": "ISO 7047 / DIN 966 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). DIN 966 is its DIN counterpart and aliases this base (W\u00fcrth DIN-EN-ISO conversion table; Aspen Fasteners DIN 966 sheet). dk=18.3, countersunk head height k=5.0 and raised-lens height raised_f=2.3 (f approx) tabulated, cross-checked across the ISO 7047:2011 Table 1 preview, the Fuller Fasteners ISO 7047 table and the TaurusFix ISO 7047 M10 sheet. The lens is a spherical cap of height raised_f over dk, so its radius is 19.35, which agrees with the tabulated rf approx 19.5. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.4 is the tabulated type H reference diameter (m ref; the same three tables and the FreeCAD Fasteners Workbench data). drive_t=4.0 is a representative depth: ISO 7047 tabulates a type H penetration of 5.5-6.0, measured from the apex of the lens, but the generator accepts only drive_t < k - 0.1 = 4.9. drive_w=2.8 is a representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
 			"svg": "iso7047.svg"
 		},
 		"iso7089": {

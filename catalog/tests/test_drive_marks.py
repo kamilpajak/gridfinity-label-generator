@@ -125,3 +125,13 @@ def test_cross_never_leaves_the_head_circle(head_d):
 def test_unknown_kind_is_rejected():
     with pytest.raises(ValueError):
         mark_polygons(DriveMark("hex", LARGE_D), DOT)
+
+
+def test_slot_band_as_wide_as_the_head_is_rejected():
+    with pytest.raises(ValueError):
+        mark_polygons(DriveMark("slot", 4.5 * DOT), DOT)
+
+
+def test_cross_bar_not_longer_than_it_is_wide_is_rejected():
+    with pytest.raises(ValueError):
+        mark_polygons(DriveMark("cross", 7 * DOT), DOT)

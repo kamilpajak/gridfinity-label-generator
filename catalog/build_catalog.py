@@ -5,7 +5,7 @@ from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 
 from catalog.schema import validate_entry
-from catalog.models._registry import build_part, is_ready
+from catalog.models._registry import build_part, is_ready, simplified_views
 from catalog.render import render_two_views, preset_for_hardware_type
 
 
@@ -48,7 +48,8 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             ready = is_ready(entry["family"])
             part = build_part(entry["family"], entry["shape"])
             svg_path = out / f"{sid}.svg"
-            render_two_views(part, preset_for_hardware_type(entry["hardwareType"]), str(svg_path))
+            render_two_views(part, preset_for_hardware_type(entry["hardwareType"]), str(svg_path),
+                             views=simplified_views(entry["family"], entry["shape"]))
             sha = hashlib.sha256(svg_path.read_bytes()).hexdigest()
             manifest["standards"][sid] = {
                 "svg": f"{sid}.svg",

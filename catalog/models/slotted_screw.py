@@ -14,8 +14,9 @@ by one arc (see ``_PanArc``). The raised lens reuses the cap_nut spherical-cap i
 trimmed by a Box to a cap of the required height seated on its base circle (the sphere radius
 is derived, R = (r**2 + h**2) / (2h)). The cross recess is a REPRESENTATIVE tapered-pyramidal icon
 (a lofted four-arm cutter), not the dimensioned ISO 4757 curve. Modelled axis-along-Z: under the
-default camera the front view is the head end view (slot/cross) and the side view is the
-horizontal head+shank elevation.
+default camera the front view is the head end view and the side view is the horizontal
+head+shank elevation. The catalog draws both views in ISO 6410-3 simplified form
+(``slotted_screw_views``).
 """
 import math
 from typing import NamedTuple
@@ -31,19 +32,28 @@ from OCP.TopExp import TopExp
 from OCP.TopoDS import TopoDS
 from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 
+from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
+from catalog.views import SimplifiedViews, side_segment
 
 _HEADS = ("cheese", "pan", "countersunk", "raised")
 _DRIVES = ("slot", "cross")
 _RECESS_EPS = 0.05           # drive cutter overshoot above the crown for a clean rim cut
 _CROSS_TAPER = 0.35          # cross floor arm-span as a fraction of the surface span (converging)
 _SLOT_OVERHANG = 2.0         # slot cutter length past the head diameter, so it spans edge-to-edge
-_SYMBOL_ANGLES_DEG = {"slot": (45.0,), "cross": (45.0, 135.0)}   # ISO 6410-3 Table 1
+_CROSS_LINE_OFFSET = 0.25    # side-view cross lines at +-drive_m / 4 (ISO 6410-3 Table 1 rows 5-9)
 _MIN_FLOOR_MM = 0.1          # minimum head metal left below the blind recess floor
 _PAN_WALL_TAPER_DEG = 5.0    # representative: ISO 1580 Figure 1 gives only "max 5 deg"
 _PAN_CORNER_K_RATIO = 0.5    # representative corner radius / k when a pan head is given no radius
 _PAN_MIN_WALL_MM = 0.1       # shortest side wall a pan head keeps below its arc
 _TANGENT_MIN_COS = 1.0 - 1e-9   # two face normals this close are one direction (0.003 degrees)
+
+
+def _cap_sphere(base_r: float, base_z: float, height: float) -> tuple[float, float]:
+    """(radius, centre z) of the sphere whose cap of ``height`` stands on the circle of radius
+    ``base_r`` at plane ``z = base_z``."""
+    sphere_r = (base_r ** 2 + height ** 2) / (2.0 * height)
+    return sphere_r, base_z + height - sphere_r
 
 
 def _spherical_cap(base_r: float, base_z: float, height: float):
@@ -52,8 +62,7 @@ def _spherical_cap(base_r: float, base_z: float, height: float):
     ``z >= base_z`` -- the cap_nut idiom (deterministic, no arc-meridian). The cap's flat base
     circle has radius exactly ``base_r``."""
     assert height > 0, f"_spherical_cap requires height > 0, got {height}"
-    sphere_r = (base_r ** 2 + height ** 2) / (2.0 * height)        # cap height -> sphere radius R
-    z_c = base_z + height - sphere_r                              # sphere centre on the Z axis
+    sphere_r, z_c = _cap_sphere(base_r, base_z, height)
     big = 4.0 * (sphere_r + height + abs(base_z))                 # trim box, larger than the cap
     with BuildPart() as cap:
         with Locations((0.0, 0.0, z_c)):
@@ -74,6 +83,12 @@ class _PanArc(NamedTuple):
     def at(self, deg: float) -> tuple[float, float]:
         rad = math.radians(deg)
         return self.cx + self.radius * math.cos(rad), self.cz + self.radius * math.sin(rad)
+
+    def top_z(self, x: float) -> float:
+        """Height of the head top at radius ``x``: flat out to ``cx``, then on the arc."""
+        if x <= self.cx:
+            return self.cz + self.radius
+        return self.cz + math.sqrt(self.radius ** 2 - (x - self.cx) ** 2)
 
 
 def _pan_arc(dk: float, k: float, corner_r: float | None, dome_r: float | None) -> _PanArc:
@@ -193,11 +208,8 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     ``pan_corner_r`` (or neither) for a flat top with a rounded corner over a tapered wall. See
     ``_pan_arc``.
 
-    ``cut_drive=False`` returns the same screw with the recess left uncut. It exists for the
-    axial view under ISO 6410-3 Table 1 (simplified representation), where the recess is not
-    projected but drawn as a symbol at 45 degrees: the head outline has to stay a whole circle,
-    which it cannot be once the recess has cut through the rim. The side view keeps the real
-    recess and so keeps ``cut_drive=True``.
+    ``cut_drive=False`` returns the same screw with the recess left uncut, as the simplified
+    views draw it (``slotted_screw_views``).
     """
     for name, val in (("dk", dk), ("k", k), ("length", length), ("d_shank", d_shank),
                       ("drive_w", drive_w), ("drive_t", drive_t)):
@@ -279,20 +291,34 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
     return part
 
 
-def slotted_screw_axial_view(**shape):
-    """The uncut screw plus the drive symbol for the axial view (ISO 6410-3:2021 Table 1).
+def _cross_line_z(head: str, dk: float, k: float, drive_t: float, x: float,
+                  raised_f: float | None, pan_corner_r: float | None,
+                  pan_dome_r: float | None) -> tuple[float, float]:
+    """Where a side-view cross line at distance ``x`` from the axis starts and ends (z)."""
+    if head == "countersunk":                                     # Table 1 row 9: whole head
+        return 0.0, k
+    if head == "raised":                                          # row 7: across the lens only
+        sphere_r, z_c = _cap_sphere(dk / 2.0, k, raised_f)
+        return k, z_c + math.sqrt(sphere_r ** 2 - x ** 2)
+    top = _pan_arc(dk, k, pan_corner_r, pan_dome_r).top_z(x) if head == "pan" else k
+    return top - drive_t, top                                     # row 5: recess depth
 
-    ``shape`` takes the ``slotted_screw`` keyword arguments. Returns ``(part, segments)``: the
-    screw built with ``cut_drive=False`` and the symbol as ((x1, y1), (x2, y2)) segments centred
-    on the head at (0, 0). A slot is one line across the head diameter; a cross is two lines
-    spanning ``drive_m``."""
-    drive, dk, drive_m = shape["drive"], shape["dk"], shape.get("drive_m")
-    if drive == "cross" and (drive_m is None or drive_m <= 0):
-        raise ValueError(f"slotted_screw_axial_view: cross drive needs drive_m > 0, got {drive_m}")
-    part = slotted_screw(**{**shape, "cut_drive": False})
-    half = (drive_m if drive == "cross" else dk) / 2.0
-    segments = []
-    for angle in _SYMBOL_ANGLES_DEG[drive]:
-        dx, dy = half * math.cos(math.radians(angle)), half * math.sin(math.radians(angle))
-        segments.append(((-dx, -dy), (dx, dy)))
-    return part, tuple(segments)
+
+def slotted_screw_views(**shape) -> SimplifiedViews:
+    """Both views of the screw in ISO 6410-3:2021 simplified form (Table 1 rows 4 to 9).
+
+    ``shape`` takes the ``slotted_screw`` keyword arguments. Both views project the screw with
+    the recess uncut and without ``crown_r`` or ``tip_chamfer`` (clause 4.1: no chamfers, no
+    screw-end shape). The head view carries the drive mark. A slot draws nothing in the side
+    view; a cross draws two lines parallel to the axis at ``+-drive_m / 4``."""
+    part = slotted_screw(**{**shape, "crown_r": None, "tip_chamfer": None, "cut_drive": False})
+    symbols = ()
+    if shape["drive"] == "cross":
+        x = _CROSS_LINE_OFFSET * shape["drive_m"]
+        z_low, z_high = _cross_line_z(
+            shape["head"], shape["dk"], shape["k"], shape["drive_t"], x, shape.get("raised_f"),
+            shape.get("pan_corner_r"), shape.get("pan_dome_r"))
+        symbols = tuple(side_segment(z_low, side * x, z_high, side * x) for side in (1.0, -1.0))
+    return SimplifiedViews(front_part=part, side_part=part,
+                           front_mark=DriveMark(shape["drive"], shape["dk"]),
+                           side_symbols=symbols)

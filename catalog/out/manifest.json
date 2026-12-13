@@ -692,7 +692,7 @@
 		"din6912": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "22f2ef1ba5800bbc9463b7692ac45ac5cc0fcd97ff9644884158103dbe28f1c0",
+			"sha256": "fa238ab8757ee5968246731ee8481000cbf73d05626bab4c70a3f5917a5649a1",
 			"source": "DIN 6912 hexagon socket head cap screw with LOW HEAD and key guide (Zylinderschraube mit Innensechskant, niedriger Kopf mit Schl\u00fcsself\u00fchrung), M12: low cylindrical head dk=18.0, k=7.0 (vs the full DIN 912/ISO 4762 cap's k=12) confirmed by Schrauben-Lexikon DIN 6912 low-head progression (M8 dk13/k5, M10 dk16/k6 -> M12 dk18/k7) + Accu DIN 6912 M12 listing (head D=18) + Aspen Fasteners M12 DIN 6912 datasheet. Hex socket across-flats socket_af=10.0 \u2014 retains the full DIN 912 hex (the key guide lets a standard 10 mm key seat deeper), Schrauben-Lexikon + Aspen. d_shank=12.0 (M12 major); length=60.0 representative; socket_depth=4.0 representative (blind, < k); tip_chamfer=1.0 representative. Envelope only \u2014 the key-guide pilot is internal, not drawn.",
 			"svg": "din6912.svg"
 		},
@@ -900,7 +900,7 @@
 		"din7984": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "7960bc7207fa52f6d6044d9a3b7a445b5c82fb84f95f1dd93984223301330801",
+			"sha256": "166da4ad0413832359dae74e9612e4bcc5560884be18dba326396bf5f3e82799",
 			"source": "DIN 7984 hexagon socket head cap screw with LOW (thin) HEAD, M12: low cylindrical head dk=18.0, k=7.0 confirmed by Westfield Fasteners DIN 7984 dimension table (M12 dk=18, k=7) + Spaenaur DIN 7984 M12 listing (head height 7, key 8) + fasteners.eu DIN 7984 table. Hex socket across-flats socket_af=8.0 \u2014 reduced from the DIN 912 10 mm to fit the thin head (Spaenaur M12 key=8 + Westfield). Same external head as DIN 6912; the socket size is the drawn difference. d_shank=12.0 (M12 major); length=60.0 representative; socket_depth=4.0 representative (blind, < k); tip_chamfer=1.0 representative. Envelope only (no thread).",
 			"svg": "din7984.svg"
 		},
@@ -908,7 +908,7 @@
 			"alias_of": "din7984",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "7960bc7207fa52f6d6044d9a3b7a445b5c82fb84f95f1dd93984223301330801",
+			"sha256": "166da4ad0413832359dae74e9612e4bcc5560884be18dba326396bf5f3e82799",
 			"source": "DIN 7984 M12, app image-variant key \u2014 identical DIN 7984 low-head envelope (dk=18, k=7, hex socket 8), aliases the din7984 base.",
 			"svg": "din7984.svg"
 		},
@@ -939,7 +939,7 @@
 		"din7991": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "a8e15f21a16c13d2aca2687567bbc4cdca6aa9d635201fcd2e9554ac71935488",
+			"sha256": "5c1c5611255330a28a096e741e35cff4c63ce65bf9c43b49021722456c4bcaee",
 			"source": "DIN 7991 / ISO 10642 hexagon socket countersunk (flat 90-degree conical) head cap screw, M12: flat-top countersunk head diameter dk=24.0 and head height k=6.5 and hex socket across-flats socket_af=8.0 confirmed by Fuller Fasteners DIN 7991 + Brighton-Best metric socket countersunk table + Intafast DIN 7991/ISO 10642 drawing (all M12 dk-max 24, k-max 6.5, key 8). d_shank=12.0 (M12 major); length=60.0 REPRESENTATIVE catalog length; socket_depth=3.5 REPRESENTATIVE blind engagement (< k); tip_chamfer=1.0 REPRESENTATIVE 45-degree lead. The head is drawn as a straight cone frustum from the shank to dk using the tabulated dk/k; the exact 90-degree cone angle is a REPRESENTATIVE envelope simplification. Envelope only \u2014 no drawn thread, no through bore.",
 			"svg": "din7991.svg"
 		},
@@ -947,7 +947,7 @@
 			"alias_of": "din7991",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "a8e15f21a16c13d2aca2687567bbc4cdca6aa9d635201fcd2e9554ac71935488",
+			"sha256": "5c1c5611255330a28a096e741e35cff4c63ce65bf9c43b49021722456c4bcaee",
 			"source": "DIN 7991 M12, app image-variant key \u2014 identical countersunk hex-socket envelope (dk=24, k=6.5, hex socket 8), aliases the din7991 base.",
 			"svg": "din7991.svg"
 		},
@@ -1015,7 +1015,7 @@
 			"alias_of": "iso4762",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "8e2e101c3c6523d2096d1820e54f41ffd739d1208ab11871e2609bca071bb2e7",
+			"sha256": "33270f392669a6690a363c93371449148a6b90511f52f889e939efff5f1784d1",
 			"source": "DIN 912 hexagon socket head cap screw, M12. Same screw as ISO 4762 \u2014 identical M12 head (dk=18.0, k=12.0) and hex socket (across-flats 10.0): confirmed against >=2 public tables (engineeringhardware.com M12 socket-head-cap page and fasteners.eu/standards/iso/4762). Outer envelope + hex socket identical to iso4762 -> alias.",
 			"svg": "iso4762.svg"
 		},
@@ -1023,35 +1023,35 @@
 			"alias_of": "iso4762",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "8e2e101c3c6523d2096d1820e54f41ffd739d1208ab11871e2609bca071bb2e7",
+			"sha256": "33270f392669a6690a363c93371449148a6b90511f52f889e939efff5f1784d1",
 			"source": "DIN 912 M12, app image-variant key \u2014 the standard hexagon socket head cap screw (dk=18, k=12, hex socket 10), identical to the iso4762 base envelope; aliases iso4762 (the real base, not the din912 alias).",
 			"svg": "iso4762.svg"
 		},
 		"din913": {
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "4822b158a1a4124ef3de46a760a2f9942109e0c72ace133be5aa01d32c407d77",
+			"sha256": "de25a59ddc3e2cb54480740b46ce0ec8f7fc3061aec55975163a7ce13dc1ef3c",
 			"source": "DIN 913 hexagon socket set screw with flat point, M12 x 30 (representative length). socket_af=6.0 and socket_depth=4.5 tabulated (fasteners.eu DIN 913/914/915/916 + ISO 4029 tables, cross-checked against Aspen Fasteners DIN 916); d=12.0 (M12 major). Cylinder drawn as a smooth envelope (no thread). tip_chamfer=1.0 is a representative flat-point edge break (the DIN 913 chamfered edge), not tabulated.",
 			"svg": "din913.svg"
 		},
 		"din914": {
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "459e7f414a8f46debe9f7eec3eb2a3f36d60c52eb5fca9f27e79dffd0daf6b08",
+			"sha256": "282785e4a4b1047c0940e50aadc39ce637c83c30e4bce28439bc55c6fba7f60c",
 			"source": "DIN 914 hexagon socket set screw with cone point, M12 x 30. socket_af=6.0/socket_depth=4.5 tabulated (fasteners.eu DIN 914/916 + ISO 4029, cross-checked against Aspen Fasteners DIN 916). Cone point is 90 degrees for M12 (tabulated angle, fasteners.eu DIN 914) with tip flat diameter dt=point_d=2.5 (tabulated, fasteners.eu DIN 914 range 2.4-3, cross-checked against a second public reference); point_h=(d-point_d)/2=4.75 is derived (representative) from the tabulated 90-degree cone geometry, not itself tabulated.",
 			"svg": "din914.svg"
 		},
 		"din915": {
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "d3d360164a5bb1b52b082505977bee70c49f208bfef29df9f85f7e242436c8b2",
+			"sha256": "ef24892478be64cc7f50bda12356331e7412523ada37ba9c056da7f2ccfc2ae3",
 			"source": "DIN 915 hexagon socket set screw with dog point, M12 x 30. socket_af=6.0/socket_depth=4.5 tabulated (fasteners.eu DIN 915/916 + ISO 4029, cross-checked against Aspen Fasteners DIN 916); dog diameter dp=point_d=8.14 and dog length z=point_h=6.0 both tabulated for M12, cross-checked between fasteners.eu DIN 915 and a second public reference (Westfield Fasteners / Perplexity-sourced dog-point table).",
 			"svg": "din915.svg"
 		},
 		"din916": {
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "440fd2787615175cb622cf42260317317acb3ad82f2ac7043719fc11c09026b4",
+			"sha256": "1b1ae8f1c8a714d182348f369d68f2d9288b180bee664a6a89754ea1f74048b3",
 			"source": "DIN 916 hexagon socket set screw with cup point, M12 x 30. socket_af=6.0/socket_depth=4.5 and cup mouth diameter dv=point_d=7.6 (from a 7.64 min / 8 max tabulated range) both tabulated, cross-checked between fasteners.eu DIN 916 and Aspen Fasteners DIN 916 (two dimensioned tables); cup depth point_h=2.0 is representative (not tabulated). d=12.0 (M12 major).",
 			"svg": "din916.svg"
 		},
@@ -1391,7 +1391,7 @@
 			"alias_of": "din7991",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "a8e15f21a16c13d2aca2687567bbc4cdca6aa9d635201fcd2e9554ac71935488",
+			"sha256": "5c1c5611255330a28a096e741e35cff4c63ce65bf9c43b49021722456c4bcaee",
 			"source": "ISO 10642 hexagon socket countersunk head screw (reduced loadability), M12 \u2014 the ISO twin of DIN 7991 (same countersunk hex-socket envelope: dk=24, k=6.5, hex socket 8), confirmed by the DIN 7991 = ISO 10642 equivalence (Fuller Fasteners + Intafast DIN 7991/ISO 10642 tables). Aliases the din7991 base.",
 			"svg": "din7991.svg"
 		},
@@ -1406,14 +1406,14 @@
 		"iso14579": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "139b0a78398bf4edb701235a697bc4ee7285e8fcbcacdcf211eaaa902781d93c",
+			"sha256": "d32869a338a611ecacc958b4f2dcc488ec134ad76aaefc4268a548df3396754f",
 			"source": "ISO 14579 hexalobular (Torx) socket head cap screw, M12. Same head as ISO 4762 (dk=18.0, k=12.0) \u2014 only the drive differs \u2014 verified against >=2 public tables: engineeringhardware.com M12 socket-head-cap page and fasteners.eu/standards/iso/4762. Torx size for M12 is approximately T50. The lobular recess is a representative rounded 6-lobe icon (see THIRD-PARTY-NOTICES.md, FreeCAD Fasteners Workbench / ISO 10664 form), not the dimensioned ISO 10664 curve; socket_af=10.0 sets the overall socket half-width. d_shank=12.0 (M12 major). length=60.0 representative. tip_chamfer=1.0 mm representative.",
 			"svg": "iso14579.svg"
 		},
 		"iso14580": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "0378769cbe4e6c7118b161acd3fe72570b73f274fc6ca8d995d5781a33c6ab9f",
+			"sha256": "11eb8a3646db0e23d9b4bec476bec065376f31df418f087b6a6ea1888eb0b894",
 			"source": "ISO 14580 hexalobular (Torx) socket cheese head screw. REPRESENTATIVE SIZE M10: ISO 14580 has NO M12 size (its standard range ends at M10), so this is drawn at the standard's maximum M10. Cheese head dk=16.0, k=6.0: dk from the ISO 14580 dk-max series ending at M10=16 (DIN/ISO cross-reference; corroborated by ISO 14579/ISO 4762 M10 cap dk=16, Fastenright + Schrauben-Lexikon) and k from the ISO 7045 cheese-head height (ISO 14580 shares ISO 7045 cheese-head geometry; ISO 7045 M10 k=6, fasteners.eu ISO 7045). Lobular (Torx ~T50) drive; socket_af=7.0 is a REPRESENTATIVE across-size (the catalog's 6-lobe profile is a representative icon, not dimensioned ISO 10664). d_shank=10.0 (M10 major); length=50.0 representative M10 length; socket_depth=3.5 representative (blind, < k); tip_chamfer=0.8 representative. Envelope only.",
 			"svg": "iso14580.svg"
 		},
@@ -1507,7 +1507,7 @@
 			"alias_of": "din913",
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "4822b158a1a4124ef3de46a760a2f9942109e0c72ace133be5aa01d32c407d77",
+			"sha256": "de25a59ddc3e2cb54480740b46ce0ec8f7fc3061aec55975163a7ce13dc1ef3c",
 			"source": "ISO 4026 hexagon socket set screw with flat point, M12 \u2014 same envelope as DIN 913 (socket_af=6.0, socket_depth=4.5), so it aliases the DIN base. Confirmed vs fasteners.eu ISO 4026/4029 tables + Aspen Fasteners DIN 916.",
 			"svg": "din913.svg"
 		},
@@ -1515,7 +1515,7 @@
 			"alias_of": "din914",
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "459e7f414a8f46debe9f7eec3eb2a3f36d60c52eb5fca9f27e79dffd0daf6b08",
+			"sha256": "282785e4a4b1047c0940e50aadc39ce637c83c30e4bce28439bc55c6fba7f60c",
 			"source": "ISO 4027 cone-point socket set screw, M12 \u2014 same envelope + cone as DIN 914, aliases the DIN base. Confirmed vs fasteners.eu ISO 4027/4029 tables + Aspen Fasteners DIN 916.",
 			"svg": "din914.svg"
 		},
@@ -1523,7 +1523,7 @@
 			"alias_of": "din915",
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "d3d360164a5bb1b52b082505977bee70c49f208bfef29df9f85f7e242436c8b2",
+			"sha256": "ef24892478be64cc7f50bda12356331e7412523ada37ba9c056da7f2ccfc2ae3",
 			"source": "ISO 4028 dog-point socket set screw, M12 \u2014 same envelope + dog as DIN 915, aliases the DIN base. Confirmed vs fasteners.eu ISO 4028/4029 tables + Aspen Fasteners DIN 916.",
 			"svg": "din915.svg"
 		},
@@ -1531,7 +1531,7 @@
 			"alias_of": "din916",
 			"family": "set_screw",
 			"ready": false,
-			"sha256": "440fd2787615175cb622cf42260317317acb3ad82f2ac7043719fc11c09026b4",
+			"sha256": "1b1ae8f1c8a714d182348f369d68f2d9288b180bee664a6a89754ea1f74048b3",
 			"source": "ISO 4029 cup-point socket set screw, M12 \u2014 same envelope + cup as DIN 916, aliases the DIN base. Confirmed vs fasteners.eu ISO 4029 table + Aspen Fasteners DIN 916.",
 			"svg": "din916.svg"
 		},
@@ -1591,7 +1591,7 @@
 		"iso4762": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "8e2e101c3c6523d2096d1820e54f41ffd739d1208ab11871e2609bca071bb2e7",
+			"sha256": "33270f392669a6690a363c93371449148a6b90511f52f889e939efff5f1784d1",
 			"source": "ISO 4762 hexagon socket head cap screw, M12. dk=18.0 (head diameter), k=12.0 (head height), socket_af=10.0 (hex key across-flats), socket_depth=6.0 (key engagement, representative within the tabulated min) \u2014 all M12 values verified against >=2 public tables: engineeringhardware.com M12 socket-head-cap page and fasteners.eu/standards/iso/4762. d_shank=12.0 (M12 nominal major diameter); shank drawn as a smooth cylinder (envelope only, no thread lines, no bore). length=60.0 is a representative catalog length (M12 stocked ~16-200 mm), not normative. tip_chamfer=1.0 mm lead chamfer, representative.",
 			"svg": "iso4762.svg"
 		},
@@ -1599,7 +1599,7 @@
 			"alias_of": "iso4762",
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "8e2e101c3c6523d2096d1820e54f41ffd739d1208ab11871e2609bca071bb2e7",
+			"sha256": "33270f392669a6690a363c93371449148a6b90511f52f889e939efff5f1784d1",
 			"source": "ISO 4762 M12, app image-variant key \u2014 the standard hexagon socket head cap screw (dk=18, k=12, hex socket 10), identical to the iso4762 base envelope; aliases the iso4762 base.",
 			"svg": "iso4762.svg"
 		},
@@ -1747,14 +1747,14 @@
 		"iso7379": {
 			"family": "shoulder_screw",
 			"ready": false,
-			"sha256": "59482d63da585792de9e4bbdcebb0d1715d6d99c2d73427613ece07500ef2cd9",
+			"sha256": "cb873bc07005d5031ba69474e0373b83c903f7cdf7560512f5585c0a4fc4184b",
 			"source": "ISO 7379 hexagon socket head shoulder screw. ISO 7379 designates by SHOULDER diameter, so the shoulder-12 variant (which carries an M10 thread) is used: its 12 mm ground shoulder is the size-defining diameter, matching the app key's M12-ish drawing scale. Row confirmed vs fasteners.eu ISO 7379 table (M10: ds=12, dk<=18.27, k<=8.9, s=6, b=16) + boltingspecialist.com ISO 7379 (identical M10 row: ds=12, dk<=18.27, k<=8.9, s=6, b=16). Fuller Fasteners ISO 7379 spec corroborates the head/socket detail: plain head dk=18 max (18.27 max is the knurled head), k 9 max / 8.78 min, s=6, socket depth t=4.9 min, b 16.4/15.6. Used: dk=18.0 (plain-head max), k=8.9, socket_af=6.0, socket_depth=4.9, d_thread=10.0 (M10 major, envelope-only, no drawn thread), thread_len=16.0 (b). shoulder_len=30.0 REPRESENTATIVE (common stock shoulder length, e.g. Accu SSH-M10-30 'M10 (12mm) x 30mm' ISO 7379 shoulder screw); tip_chamfer=1.2 REPRESENTATIVE 45-degree lead. Head knurl, thread undercut and shoulder edge chamfers are omitted (envelope-only fine-feature rule).",
 			"svg": "iso7379.svg"
 		},
 		"iso7380": {
 			"family": "socket_screw",
 			"ready": false,
-			"sha256": "f4b7fb09afcd1e3c175fc495f7386584f4cc9fa71e184a9abde82c931b776442",
+			"sha256": "a98f8d547e1763b6f7e4dabd2b7addf0f8c3a63e8f468adcbd6736ad9a7dee0f",
 			"source": "ISO 7380-1 hexagon socket button (low spherical-dome) head screw, M12: domed head diameter dk=21.0 (max) and head height k=6.6 (max) and hex socket across-flats socket_af=8.0 confirmed by Fuller Fasteners ISO 7380-1 + Brighton-Best ISO 7380-1 metric socket button table + fasteners.eu ISO 7380 + Westfield Fasteners ISO 7380-1 (all M12 dk-max 21.0, k-max 6.6, key 8). d_shank=12.0 (M12 major); length=60.0 REPRESENTATIVE; socket_depth=4.0 REPRESENTATIVE blind engagement (< k; tabulated ISO 7380-1 key engagement t-min 4.16); tip_chamfer=1.0 REPRESENTATIVE. The head is a spherical cap of base dk and height k; the small cylindrical base belt of a real button head is a REPRESENTATIVE envelope simplification (omitted). Envelope only \u2014 no drawn thread, no through bore.",
 			"svg": "iso7380.svg"
 		},

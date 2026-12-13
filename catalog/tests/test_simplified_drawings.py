@@ -41,7 +41,11 @@ def test_simplified_drawings_have_no_hidden_lines(family):
     assert with_hidden == []
 
 
-@pytest.mark.parametrize("family", sorted(SIMPLIFIED_VIEWS))
+# Families whose every drive mark is a filled shape; a hexagon socket is an outline.
+_FILLED_MARK_FAMILIES = ("slotted_screw",)
+
+
+@pytest.mark.parametrize("family", _FILLED_MARK_FAMILIES)
 def test_simplified_drawings_have_a_filled_drive_mark(family):
     def filled(group) -> bool:
         return (bool(_elements(group)) and group.get("fill") == "rgb(0,0,0)"

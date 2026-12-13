@@ -51,3 +51,9 @@ def test_committed_manifest_matches_the_registry():
     ]
 
     assert stale == []
+
+
+def test_simplified_views_cover_the_slotted_socket_set_and_shoulder_screws():
+    from catalog.models._registry import SIMPLIFIED_VIEWS
+
+    assert set(SIMPLIFIED_VIEWS) == {"slotted_screw", "socket_screw", "set_screw", "shoulder_screw"}

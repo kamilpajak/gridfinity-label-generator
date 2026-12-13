@@ -139,3 +139,103 @@ def test_uncut_set_screw_rejects_what_the_cut_build_rejects(bad):
         set_screw(**bad)
     with pytest.raises(ValueError):
         set_screw(**bad, cut_drive=False)
+
+
+def _model_segments(symbols):
+    """Side-view segments back in model terms, each as a sorted pair of (z, x) points."""
+    return sorted(tuple(sorted((round(-u, 6), round(v, 6)) for u, v in segment))
+                  for segment in symbols)
+
+
+def _as_model(segments):
+    """Expected (z, x) segments in the form _model_segments returns."""
+    return sorted(tuple(sorted((round(z, 6), round(x, 6)) for z, x in s)) for s in segments)
+
+
+def _pocket(cfg):
+    half_width = cfg["socket_af"] / math.sqrt(3.0)
+    z_floor, z_top = cfg["length"] - cfg["socket_depth"], cfg["length"]
+    return [((z_floor, half_width), (z_top, half_width)),
+            ((z_floor, -half_width), (z_top, -half_width)),
+            ((z_floor, -half_width), (z_floor, half_width))]
+
+
+def _cylinder_volume(cfg):
+    return math.pi * (cfg["d"] / 2.0) ** 2 * cfg["length"]
+
+
+_VIEW_CASES = {"flat": FLAT, "cone": CONE, "dog": DOG, "cup": CUP}
+
+
+@pytest.mark.parametrize("cfg", _VIEW_CASES.values(), ids=_VIEW_CASES.keys())
+def test_simplified_views_draw_one_uncut_part_in_both_views(cfg):
+    from catalog.models.set_screw import set_screw_views
+
+    views = set_screw_views(**cfg)
+    bb = views.front_part.bounding_box()
+    assert views.front_part is views.side_part
+    assert (bb.size.X, bb.min.Z, bb.max.Z) == pytest.approx((cfg["d"], 0.0, cfg["length"]))
+    assert len(_top_face(views.front_part).inner_wires()) == 0
+
+
+@pytest.mark.parametrize("cfg", _VIEW_CASES.values(), ids=_VIEW_CASES.keys())
+def test_head_view_carries_a_hex_socket_mark_of_the_body_diameter(cfg):
+    from catalog.drive_marks import DriveMark
+    from catalog.models.set_screw import set_screw_views
+
+    assert set_screw_views(**cfg).front_mark == DriveMark("hex_socket", cfg["d"])
+
+
+def test_flat_point_is_drawn_with_a_square_end():
+    from catalog.models.set_screw import set_screw_views
+
+    part = set_screw_views(**{**FLAT, "tip_chamfer": 1.0}).side_part
+    assert part.volume == pytest.approx(_cylinder_volume(FLAT))
+
+
+@pytest.mark.parametrize("cfg", [CONE, DOG], ids=["cone", "dog"])
+def test_cone_and_dog_points_are_drawn_as_modelled(cfg):
+    from catalog.models.set_screw import set_screw_views
+
+    part = set_screw_views(**cfg).side_part
+    assert part.volume == pytest.approx(set_screw(**cfg, cut_drive=False).volume)
+
+
+def test_cup_point_body_is_drawn_with_a_square_end():
+    from catalog.models.set_screw import set_screw_views
+
+    assert set_screw_views(**CUP).side_part.volume == pytest.approx(_cylinder_volume(CUP))
+
+
+@pytest.mark.parametrize("cfg", [FLAT, CONE, DOG], ids=["flat", "cone", "dog"])
+def test_side_view_draws_only_the_socket_pocket(cfg):
+    from catalog.models.set_screw import set_screw_views
+
+    symbols = set_screw_views(**cfg).side_symbols
+    assert _model_segments(symbols) == _as_model(_pocket(cfg))
+
+
+def test_cup_recess_is_two_lines_from_the_mouth_to_the_apex():
+    from catalog.models.set_screw import set_screw_views
+
+    mouth, apex = CUP["point_d"] / 2.0, CUP["point_h"]
+    expected = _pocket(CUP) + [((0.0, mouth), (apex, 0.0)), ((0.0, -mouth), (apex, 0.0))]
+
+    symbols = set_screw_views(**CUP).side_symbols
+    assert _model_segments(symbols) == _as_model(expected)
+
+
+@pytest.mark.parametrize("bad", [{**CUP, "point_d": 12.0}, {**CUP, "point_h": None},
+                                 {**FLAT, "socket_af": 11.0}])
+def test_simplified_views_reject_what_the_build_rejects(bad):
+    from catalog.models.set_screw import set_screw_views
+
+    with pytest.raises(ValueError):
+        set_screw_views(**bad)
+
+
+def test_registry_hands_out_the_simplified_views_of_a_set_screw():
+    from catalog.drive_marks import DriveMark
+    from catalog.models._registry import simplified_views
+
+    assert simplified_views("set_screw", DOG).front_mark == DriveMark("hex_socket", DOG["d"])

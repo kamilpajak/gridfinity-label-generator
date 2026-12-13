@@ -138,3 +138,48 @@ def test_uncut_shoulder_screw_rejects_what_the_cut_build_rejects(bad):
         _part(**bad)
     with pytest.raises(ValueError):
         _part(**bad, cut_drive=False)
+
+
+def _shape(**over):
+    return {**dict(dk=DK, k=K, d_shoulder=D_SHOULDER, shoulder_len=SHOULDER_LEN,
+                   d_thread=D_THREAD, thread_len=THREAD_LEN, socket_af=SOCKET_AF,
+                   socket_depth=SOCKET_DEPTH, tip_chamfer=TIP_CHAMFER), **over}
+
+
+def test_simplified_views_draw_one_uncut_part_with_a_square_end():
+    from catalog.models.shoulder_screw import shoulder_screw_views
+
+    views = shoulder_screw_views(**_shape())
+    plain = _part(tip_chamfer=None, cut_drive=False)
+    bb = views.front_part.bounding_box()
+    assert views.front_part is views.side_part
+    assert views.front_part.volume == pytest.approx(plain.volume)
+    assert (bb.size.X, bb.min.Z, bb.max.Z) == pytest.approx((DK, TIP_Z, K))
+
+
+def test_head_view_carries_a_hex_socket_mark_of_the_head():
+    from catalog.drive_marks import DriveMark
+    from catalog.models.shoulder_screw import shoulder_screw_views
+
+    assert shoulder_screw_views(**_shape()).front_mark == DriveMark("hex_socket", DK)
+
+
+def test_side_view_pocket_sits_in_the_head():
+    from catalog.models.shoulder_screw import shoulder_screw_views
+
+    half_width, z_floor = SOCKET_AF / math.sqrt(3.0), K - SOCKET_DEPTH
+    expected = [((z_floor, half_width), (K, half_width)),
+                ((z_floor, -half_width), (K, -half_width)),
+                ((z_floor, -half_width), (z_floor, half_width))]
+
+    symbols = shoulder_screw_views(**_shape()).side_symbols
+    model = sorted(tuple(sorted((round(-u, 6), round(v, 6)) for u, v in s)) for s in symbols)
+    assert model == sorted(tuple(sorted((round(z, 6), round(x, 6)) for z, x in s))
+                           for s in expected)
+
+
+def test_registry_hands_out_the_simplified_views_of_a_shoulder_screw():
+    from catalog.drive_marks import DriveMark
+    from catalog.models._registry import simplified_views
+
+    assert simplified_views("shoulder_screw", _shape()).front_mark == DriveMark("hex_socket", DK)

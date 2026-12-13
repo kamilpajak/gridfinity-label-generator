@@ -14,14 +14,17 @@ ISO 7379 designates the screw by its SHOULDER diameter, so d_shoulder > d_thread
 socket (a subtracted hexagonal prism, the socket_screw idiom). Envelope-only per the
 epic's fine-feature rule: no drawn thread, no head knurl, and the small thread undercut /
 shoulder chamfers are omitted. Head, shoulder and thread envelope fuse by face contact at
-their two seams, guarded by net volume>0 + single-solid.
+their two seams, guarded by net volume>0 + single-solid. The catalog draws both views in
+ISO 6410-3 simplified form (``shoulder_screw_views``).
 """
 from build123d import (
     BuildPart, BuildSketch, Polygon, RegularPolygon, Plane, Axis, Mode,
     Pos, add, extrude, revolve,
 )
 
+from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
+from catalog.views import SimplifiedViews, socket_pocket
 
 _MIN_WALL_MM = 0.1               # local min wall (not imported — keep the screw_common-only dep)
 _RECESS_EPS = 0.05               # cutter pokes this far above the top face for a clean rim cut
@@ -92,3 +95,16 @@ def shoulder_screw(dk: float, k: float, d_shoulder: float, shoulder_len: float,
     if len(part.solids()) != 1:                  # head/shoulder/thread must fuse to one solid
         raise ValueError("shoulder_screw: body did not fuse into a single solid")
     return part
+
+
+def shoulder_screw_views(**shape) -> SimplifiedViews:
+    """Both views of the shoulder screw in ISO 6410-3:2021 simplified form (Table 1 row 3).
+
+    ``shape`` takes the ``shoulder_screw`` keyword arguments. Both views project head, shoulder
+    and thread envelope with the socket uncut and a square end (no ``tip_chamfer``); the side
+    view draws the socket as a pocket in the head out to the hexagon corner."""
+    part = shoulder_screw(**{**shape, "tip_chamfer": None, "cut_drive": False})
+    k = shape["k"]
+    pocket = socket_pocket(shape["socket_af"] / _SQRT3, k - shape["socket_depth"], lambda x: k)
+    return SimplifiedViews(front_part=part, side_part=part,
+                           front_mark=DriveMark("hex_socket", shape["dk"]), side_symbols=pocket)

@@ -380,9 +380,9 @@ def _layer_ids(svg_text: str) -> set[str]:
             if g.tag.rsplit("}", 1)[-1] == "g" and g.get("id")}
 
 
-# Committed base drawings of three families without simplified views: a nut, a socket
-# screw with hidden lines and a washer.
-_UNCHANGED_IDS = ("iso4032", "iso4762", "din125")
+# Committed base drawings of three families without simplified views: a nut, a bolt with
+# hidden lines and a washer.
+_UNCHANGED_IDS = ("iso4032", "din186", "din125")
 
 
 @pytest.mark.parametrize("sid", _UNCHANGED_IDS)

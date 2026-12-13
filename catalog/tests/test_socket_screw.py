@@ -237,3 +237,77 @@ def test_uncut_build_rejects_what_the_cut_build_rejects(bad):
         socket_screw(**bad)
     with pytest.raises(ValueError):
         socket_screw(**bad, cut_drive=False)
+
+
+def _model_segments(symbols):
+    """Side-view segments back in model terms, each as a sorted pair of (z, x) points."""
+    return sorted(tuple(sorted((round(-u, 6), round(v, 6)) for u, v in segment))
+                  for segment in symbols)
+
+
+def _pocket(half_width, z_floor, z_top):
+    """The expected pocket as _model_segments returns it."""
+    segments = [((z_floor, half_width), (z_top, half_width)),
+                ((z_floor, -half_width), (z_top, -half_width)),
+                ((z_floor, -half_width), (z_floor, half_width))]
+    return sorted(tuple(sorted((round(z, 6), round(x, 6)) for z, x in s)) for s in segments)
+
+
+def _dome_z(cfg, x):
+    sphere_r = ((cfg["dk"] / 2.0) ** 2 + cfg["k"] ** 2) / (2.0 * cfg["k"])
+    return cfg["k"] - sphere_r + math.sqrt(sphere_r ** 2 - x ** 2)
+
+
+_VIEW_CASES = {"hex": HEX, "lobular": LOB, "countersunk": CSK, "button": BTN}
+
+
+@pytest.mark.parametrize("cfg", _VIEW_CASES.values(), ids=_VIEW_CASES.keys())
+def test_simplified_views_draw_one_uncut_part_without_its_chamfer(cfg):
+    from catalog.models.socket_screw import socket_screw_views
+
+    views = socket_screw_views(**cfg)
+    plain = socket_screw(**{**cfg, "tip_chamfer": None}, cut_drive=False)
+    assert views.front_part is views.side_part
+    assert views.front_part.volume == pytest.approx(plain.volume)
+    bb, expected = views.front_part.bounding_box(), plain.bounding_box()
+    assert (*bb.min, *bb.max) == pytest.approx((*expected.min, *expected.max))
+
+
+@pytest.mark.parametrize("cfg, kind", [(HEX, "hex_socket"), (LOB, "hexalobular"),
+                                       (CSK, "hex_socket"), (BTN, "hex_socket")],
+                         ids=_VIEW_CASES.keys())
+def test_head_view_carries_the_socket_mark_of_the_head(cfg, kind):
+    from catalog.drive_marks import DriveMark
+    from catalog.models.socket_screw import socket_screw_views
+
+    assert socket_screw_views(**cfg).front_mark == DriveMark(kind, cfg["dk"])
+
+
+_POCKETS = {
+    "hex": (HEX, HEX["socket_af"] / math.sqrt(3.0), HEX["k"]),
+    "lobular": (LOB, LOB["socket_af"] / 2.0, LOB["k"]),
+    "countersunk": (CSK, CSK["socket_af"] / math.sqrt(3.0), CSK["k"]),
+    "button": (BTN, BTN["socket_af"] / math.sqrt(3.0),
+               _dome_z(BTN, BTN["socket_af"] / math.sqrt(3.0))),
+}
+
+
+@pytest.mark.parametrize("case", _POCKETS)
+def test_side_view_pocket_sits_at_the_socket_width_and_ends_on_the_head(case):
+    from catalog.models.socket_screw import socket_screw_views
+
+    cfg, half_width, z_top = _POCKETS[case]
+    symbols = socket_screw_views(**cfg).side_symbols
+
+    assert _model_segments(symbols) == _pocket(half_width, cfg["k"] - cfg["socket_depth"], z_top)
+
+
+def test_button_pocket_flanks_end_below_the_dome_apex():
+    assert _dome_z(BTN, BTN["socket_af"] / math.sqrt(3.0)) < BTN["k"] - 0.1
+
+
+def test_registry_hands_out_the_simplified_views_of_a_socket_screw():
+    from catalog.drive_marks import DriveMark
+    from catalog.models._registry import simplified_views
+
+    assert simplified_views("socket_screw", LOB).front_mark == DriveMark("hexalobular", LOB["dk"])

@@ -24,6 +24,7 @@ _BASE_HEAD_DRIVE = {
 _DIN964_M10_SLOT_DEPTH_MM = (4.0, 4.6)       # tabulated t min / max, from the lens apex
 # The radius each pan base carries: ISO 1580 rounds the top corner, ISO 7045 domes the top.
 _PAN_RADIUS_FIELD = {"din85": "pan_corner_r", "iso7045": "pan_dome_r"}
+_PAN_M10_RADIUS_MM = {"din85": 3.0, "iso7045": 16.0}     # tabulated rf (ISO 1580, ISO 7045)
 
 
 def test_every_slotted_screw_entry_validates_and_builds():
@@ -78,6 +79,12 @@ def test_pan_bases_carry_the_radius_of_their_own_profile():
     for sid, field in _PAN_RADIUS_FIELD.items():
         given = {f for f in _PAN_RADIUS_FIELD.values() if f in entries[sid]["shape"]}
         assert given == {field}, f"{sid}: expected only {field}, got {sorted(given)}"
+
+
+def test_pan_bases_carry_the_tabulated_radius():
+    entries = json.loads(DATA.read_text())
+    for sid, field in _PAN_RADIUS_FIELD.items():
+        assert entries[sid]["shape"][field] == _PAN_M10_RADIUS_MM[sid], f"{sid}: {field}"
 
 
 def test_pan_heads_keep_the_tabulated_dk_and_k():

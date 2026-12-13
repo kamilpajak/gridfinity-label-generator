@@ -3,7 +3,7 @@ import math
 import pytest
 from build123d import Box, Pos
 
-from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+from catalog.models.slotted_screw import _pan_arc, slotted_screw, slotted_screw_axial_view
 from catalog.render import DEFAULT_AXIS_Z
 
 # Synthetic fixtures (NOT real standards). Head z in [0, k] (raised -> k+raised_f); shank z in
@@ -86,6 +86,19 @@ def test_slotted_pan_head_has_a_flat_top():
     # from the bearing face has already dropped to z=5.0 there.
     part = slotted_screw(**PAN)
     assert _solid_at(part, 4.0, 0.0, PAN["k"] - 0.2, probe=0.3)
+
+
+def test_slotted_pan_top_corner_is_an_arc_not_a_chamfer():
+    # At z=5 the radius-3 corner (centre x=4.73, z=3) reaches x=6.97; a straight chamfer from the
+    # wall top to the flat top reaches x=5.82 only.
+    assert _solid_at(slotted_screw(**PAN), 6.4, 0.0, 5.0, probe=0.3)
+
+
+def test_pan_wall_meets_the_corner_tangent():
+    arc = _pan_arc(PAN["dk"], PAN["k"], None, None)
+    (x, z), rad = arc.at(arc.start_deg), math.radians(arc.start_deg)
+    wall = (x - PAN["dk"] / 2, z)                       # from the rim on the bearing face
+    assert wall[0] * math.cos(rad) + wall[1] * math.sin(rad) == pytest.approx(0.0, abs=1e-9)
 
 
 def _visible_edges(part, origin, up):
@@ -260,19 +273,19 @@ def test_slotted_screw_guards():
         slotted_screw(**{**CHEESE, "drive_t": 5.95})   # floor below the minimum thickness
 
 
-@pytest.mark.parametrize("bad", [
-    {**CHEESE, "pan_corner_r": 1.0},                     # pan_corner_r is pan-only
-    {**CHEESE, "pan_dome_r": 12.0},                      # pan_dome_r is pan-only
-    {**PAN, "pan_corner_r": 1.0, "pan_dome_r": 12.0},    # one profile, not both
-    {**PAN, "pan_corner_r": 0.0},                        # non-positive corner radius
-    {**PAN, "pan_corner_r": 9.0},                        # corner eats the whole flat top
-    {**PAN, "pan_dome_r": 0.0},                          # non-positive dome radius
-    {**PAN, "pan_dome_r": 7.0},                          # dome radius < dk/2 cannot span the head
-    {**PAN, "pan_dome_r": 8.0},                          # hemisphere taller than k: no rim left
-    {**PAN, "pan_dome_r": 25.0 / 3.0},                   # dome springs from the bearing face
+@pytest.mark.parametrize("bad, message", [
+    ({**CHEESE, "pan_corner_r": 1.0}, "only to the pan head"),
+    ({**CHEESE, "pan_dome_r": 12.0}, "only to the pan head"),
+    ({**PAN, "pan_corner_r": 1.0, "pan_dome_r": 12.0}, "not both"),
+    ({**PAN, "pan_corner_r": 0.0}, "need pan_corner_r > 0"),
+    ({**PAN, "pan_corner_r": 9.0}, "no flat top"),
+    ({**PAN, "pan_dome_r": 0.0}, "need pan_dome_r > 0"),
+    ({**PAN, "pan_dome_r": 7.0}, "must be >= dk/2"),
+    ({**PAN, "pan_dome_r": 8.0}, "side wall"),           # hemisphere taller than k: no rim left
+    ({**PAN, "pan_dome_r": 25.0 / 3.0}, "side wall"),    # dome springs from the bearing face
 ])
-def test_pan_profile_guards(bad):
-    with pytest.raises(ValueError):
+def test_pan_profile_guards(bad, message):
+    with pytest.raises(ValueError, match=message):
         slotted_screw(**bad)
 
 

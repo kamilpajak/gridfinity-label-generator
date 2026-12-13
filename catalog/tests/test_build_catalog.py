@@ -345,10 +345,7 @@ def test_build_renders_a_hex_nut_entry(tmp_path: Path):
     assert len(m["iso4032"]["sha256"]) == 64
 
 
-def test_build_draws_the_drive_symbol_for_a_slotted_screw(tmp_path: Path):
-    import math
-    import re
-    import xml.etree.ElementTree as ET
+def _din85_fixture_svg(tmp_path: Path) -> str:
     from catalog.build_catalog import build
 
     shape = {"head": "pan", "drive": "slot", "dk": 20.0, "k": 6.0, "length": 30.0,
@@ -370,29 +367,23 @@ def test_build_draws_the_drive_symbol_for_a_slotted_screw(tmp_path: Path):
     report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
 
     assert report["ok"] == ["din85"]
-    root = ET.fromstring((out / "din85.svg").read_text())
-    visible = next(g for g in root.iter() if g.get("id") == "Visible")
-    r = shape["dk"] / 2 / math.sqrt(2)
-    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
-    ends = []
-    for el in visible:
-        if el.tag.rsplit("}", 1)[-1] == "line":
-            ends.append([(float(el.get("x1")), float(el.get("y1"))),
-                         (float(el.get("x2")), float(el.get("y2")))])
-        elif el.tag.rsplit("}", 1)[-1] == "path":
-            for sub in re.split(r"(?=M)", el.get("d")):
-                pts = [(float(x), float(y)) for x, y in re.findall(rf"({num})[ ,]+({num})", sub)]
-                if pts:
-                    ends.append(pts)
-
-    def is_slot(pts):
-        return (len(pts) == 2
-                and math.dist(pts[0], (-r, -r)) < 1e-3 and math.dist(pts[1], (r, r)) < 1e-3)
-
-    assert sum(is_slot(p) for p in ends) == 1
+    return (out / "din85.svg").read_text()
 
 
-def test_build_draws_the_uncut_countersunk_rim_in_the_axial_view(tmp_path: Path):
+def _group(svg_text: str, layer: str):
+    import xml.etree.ElementTree as ET
+
+    return next((g for g in ET.fromstring(svg_text).iter() if g.get("id") == layer), None)
+
+
+def test_build_draws_the_slot_as_one_solid_polygon(tmp_path: Path):
+    solid = _group(_din85_fixture_svg(tmp_path), "Solid")
+
+    assert [el.tag.rsplit("}", 1)[-1] for el in solid] == ["path"]
+    assert solid[0].get("d").count("M") == 1
+
+
+def test_build_draws_the_uncut_countersunk_rim_in_the_head_view(tmp_path: Path):
     import math
     import re
     import xml.etree.ElementTree as ET
@@ -435,7 +426,7 @@ def test_build_draws_the_uncut_countersunk_rim_in_the_axial_view(tmp_path: Path)
     assert sum(is_rim(p) for p in paths) == 1
 
 
-def test_build_output_unchanged_for_family_without_axial_view(tmp_path: Path):
+def test_build_output_unchanged_for_family_without_simplified_views(tmp_path: Path):
     from catalog.build_catalog import build
     from catalog.models._registry import build_part
     from catalog.render import render_two_views, preset_for_hardware_type
@@ -462,37 +453,29 @@ def test_build_output_unchanged_for_family_without_axial_view(tmp_path: Path):
     assert (out / "iso4032.svg").read_bytes() == direct.read_bytes()
 
 
-def test_build_leaves_no_hidden_edge_in_the_slotted_screw_axial_view(tmp_path: Path):
-    import re
-    import xml.etree.ElementTree as ET
-    from catalog.build_catalog import build
+def test_build_draws_a_slotted_screw_without_hidden_lines(tmp_path: Path):
+    assert _group(_din85_fixture_svg(tmp_path), "Hidden") is None
 
-    shape = {"head": "pan", "drive": "slot", "dk": 20.0, "k": 6.0, "length": 30.0,
-             "d_shank": 10.0, "drive_w": 2.5, "drive_t": 2.6}
-    dims = tmp_path / "dimensions"
-    dims.mkdir()
-    (dims / "slotted_screws.json").write_text(json.dumps({
-        "din85": {
-            "family": "slotted_screw",
-            "shape": shape,
-            "hardwareType": "screw",
-            "source": "DIN 85 (M10) — fixture",
-            "verified": False,
-            "designations": [{"system": "DIN", "code": "85"}],
-        }
-    }))
-    out = tmp_path / "out"
 
-    report = build(str(dims), str(out), str(tmp_path / "manifest.json"))
+def test_main_exits_non_zero_when_an_entry_fails(monkeypatch, capsys):
+    import catalog.build_catalog as bc
 
-    assert report["ok"] == ["din85"]
-    root = ET.fromstring((out / "din85.svg").read_text())
-    hidden = next(g for g in root.iter() if g.get("id") == "Hidden")
-    num = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
-    xs_per_shape = [
-        [float(x) for x, _ in re.findall(rf"({num})[ ,]+({num})", el.get("d") or "")]
-        or [float(el.get("x1")), float(el.get("x2"))]
-        for el in hidden
-    ]
-    front_edge = shape["dk"] / 2 + 0.01
-    assert not [xs for xs in xs_per_shape if all(x <= front_edge for x in xs)]
+    report = {"ok": ["din125"], "skipped": [], "failed": [{"id": "bad1", "reason": "x"}]}
+    monkeypatch.setattr(bc, "build", lambda *args: report)
+
+    status = bc.main()
+
+    assert status == 1
+    assert '"bad1"' in capsys.readouterr().out
+
+
+def test_main_exits_zero_when_every_entry_builds(monkeypatch, capsys):
+    import catalog.build_catalog as bc
+
+    report = {"ok": ["din125"], "skipped": [], "failed": []}
+    monkeypatch.setattr(bc, "build", lambda *args: report)
+
+    status = bc.main()
+
+    assert status == 0
+    assert '"ok": 1' in capsys.readouterr().out

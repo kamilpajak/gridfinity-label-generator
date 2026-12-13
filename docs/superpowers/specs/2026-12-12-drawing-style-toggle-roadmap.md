@@ -93,6 +93,11 @@ drawing is regenerated once instead of three times. A batch must cover BOTH view
 | C            | nuts, up to 41               | no chamfer edges; hidden lines off; 3/4 thread arc where it fits                               | **print test first** (arc at 1.5 / 2.0 / 2.5 dots on iso4032, din985, din6923, din980, din315); only about 24 of 37 nuts have room for the arc |
 | D (optional) | screw thread lines, up to 37 | thin thread lines in the side view                                                             | print test first; may be recorded as a deviation instead                                                                                       |
 
+Batch A runs as three PRs: A1 slotted and cross-recess screws, A2 socket, set and shoulder
+screws, A3 thread lines on the driven screws plus the batch A print test. A3 takes the
+driven screws out of batch D, and until the decision on the meaning of "follows ISO
+6410-3" (below) is made, no driven screw is marked ready before A3.
+
 Supporting work, inside the first batch that needs it:
 
 - An explicit set of threaded families in `catalog/models/_registry.py`, with a test

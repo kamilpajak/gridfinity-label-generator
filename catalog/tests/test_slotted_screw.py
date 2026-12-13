@@ -3,7 +3,9 @@ import math
 import pytest
 from build123d import Box, Pos
 
-from catalog.models.slotted_screw import _pan_arc, slotted_screw, slotted_screw_axial_view
+from catalog.drive_marks import DriveMark
+from catalog.models._registry import simplified_views
+from catalog.models.slotted_screw import _pan_arc, slotted_screw, slotted_screw_views
 from catalog.render import DEFAULT_AXIS_Z
 
 # Synthetic fixtures (NOT real standards). Head z in [0, k] (raised -> k+raised_f); shank z in
@@ -105,11 +107,12 @@ def _visible_edges(part, origin, up):
     return part.project_to_viewport(viewport_origin=origin, viewport_up=up)[0]
 
 
-@pytest.mark.parametrize("shape", [CHEESE, PAN, PAN_DOME, {**CROSS, "head": "pan"}, RAISED],
-                         ids=["cheese", "pan", "pan_dome", "pan_cross", "raised"])
-def test_axial_view_of_the_uncut_head_draws_only_its_outline(shape):
+@pytest.mark.parametrize("shape", [CHEESE, PAN, PAN_DOME, {**CROSS, "head": "pan"}, RAISED,
+                                   {**CHEESE, "crown_r": 1.0}],
+                         ids=["cheese", "pan", "pan_dome", "pan_cross", "raised", "cheese_crown"])
+def test_head_view_of_the_simplified_screw_draws_only_its_outline(shape):
     # A tangent edge or the seam of a revolved face would show as a second circle or a radial bar.
-    part, _ = slotted_screw_axial_view(**shape)
+    part = slotted_screw_views(**shape).front_part
     edges = _visible_edges(part, DEFAULT_AXIS_Z.front_origin, DEFAULT_AXIS_Z.front_up)
     sizes = [(round(e.bounding_box().size.X, 3), round(e.bounding_box().size.Y, 3)) for e in edges]
     assert sizes == [(shape["dk"], shape["dk"])]
@@ -273,6 +276,25 @@ def test_slotted_screw_guards():
         slotted_screw(**{**CHEESE, "drive_t": 5.95})   # floor below the minimum thickness
 
 
+# RAISED: cone top k = 5.0, lens apex at 6.5. The recess is cut from the apex.
+@pytest.mark.parametrize("drive_t", [RAISED["k"] - 0.1, RAISED["k"] + RAISED["raised_f"] - 0.2],
+                         ids=["at_the_cone_top_floor", "just_inside_the_apex_floor"])
+def test_raised_recess_depth_is_measured_from_the_lens_apex(drive_t):
+    part = slotted_screw(**{**RAISED, "drive_t": drive_t})
+    assert len(part.solids()) == 1
+
+
+def test_raised_recess_must_leave_a_floor_below_the_lens_apex():
+    with pytest.raises(ValueError, match="head floor"):
+        slotted_screw(**{**RAISED, "drive_t": RAISED["k"] + RAISED["raised_f"] - 0.1})
+
+
+@pytest.mark.parametrize("shape", [CHEESE, PAN, CSK], ids=["cheese", "pan", "countersunk"])
+def test_flat_or_pan_recess_must_leave_a_floor_below_k(shape):
+    with pytest.raises(ValueError, match="head floor"):
+        slotted_screw(**{**shape, "drive_t": shape["k"] - 0.1})
+
+
 @pytest.mark.parametrize("bad, message", [
     ({**CHEESE, "pan_corner_r": 1.0}, "only to the pan head"),
     ({**CHEESE, "pan_dome_r": 12.0}, "only to the pan head"),
@@ -296,22 +318,103 @@ def test_uncut_drive_keeps_the_slot_material():
     assert not _solid_at(cut, 0.0, 0.0, CHEESE["k"] - 0.5, probe=0.3)
 
 
-def test_slot_symbol_is_one_45_degree_line_across_the_head():
-    _, segs = slotted_screw_axial_view(**CHEESE)
-    r = CHEESE["dk"] / 2 / math.sqrt(2)
-    assert len(segs) == 1
-    (x1, y1), (x2, y2) = segs[0]
-    assert [x1, y1, x2, y2] == pytest.approx([-r, -r, r, r], abs=1e-9)
+def test_simplified_views_draw_one_part_in_both_views():
+    views = slotted_screw_views(**CHEESE)
+    assert views.front_part is views.side_part
 
 
-def test_cross_symbol_spans_the_recess_not_the_head():
-    _, segs = slotted_screw_axial_view(**CROSS)
-    assert len(segs) == 2
-    for (x1, y1), (x2, y2) in segs:
-        assert math.hypot(x2 - x1, y2 - y1) == pytest.approx(CROSS["drive_m"])
-    assert {round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180) for a, b in segs} == {45, 135}
+def test_simplified_part_keeps_the_head_diameter_and_height():
+    bb = slotted_screw_views(**CHEESE).front_part.bounding_box()
+    assert round(bb.size.X, 3) == CHEESE["dk"]
+    assert round(bb.max.Z, 3) == CHEESE["k"]
 
 
-def test_cross_axial_view_without_drive_m_is_rejected():
-    with pytest.raises(ValueError):
-        slotted_screw_axial_view(**{**CROSS, "drive_m": None})
+def test_simplified_part_has_no_recess():
+    part = slotted_screw_views(**CROSS).front_part
+    assert part.volume == pytest.approx(slotted_screw(**CROSS, cut_drive=False).volume)
+
+
+def test_simplified_part_drops_the_crown_edge_break():
+    part = slotted_screw_views(**{**CHEESE, "crown_r": 1.0}).front_part
+    assert part.volume == pytest.approx(slotted_screw(**CHEESE, cut_drive=False).volume)
+
+
+def test_simplified_part_drops_the_tip_chamfer():
+    part = slotted_screw_views(**{**CHEESE, "tip_chamfer": 1.0}).side_part
+    assert part.volume == pytest.approx(slotted_screw(**CHEESE, cut_drive=False).volume)
+
+
+@pytest.mark.parametrize("shape", [CHEESE, CROSS], ids=["slot", "cross"])
+def test_head_view_carries_the_drive_mark_of_the_head(shape):
+    assert slotted_screw_views(**shape).front_mark == DriveMark(shape["drive"], shape["dk"])
+
+
+@pytest.mark.parametrize("head", ["cheese", "pan", "countersunk", "raised"])
+def test_slot_draws_no_side_view_symbol(head):
+    shape = {**CHEESE, "head": head}
+    if head == "raised":
+        shape = {**shape, "k": 5.0, "raised_f": 1.5}
+    assert slotted_screw_views(**shape).side_symbols == ()
+
+
+def _lens_z(shape, x):
+    r, f = shape["dk"] / 2, shape["raised_f"]
+    sphere_r = (r ** 2 + f ** 2) / (2 * f)
+    return shape["k"] + f - sphere_r + math.sqrt(sphere_r ** 2 - x ** 2)
+
+
+def _pan_z(shape, x):
+    arc = _pan_arc(shape["dk"], shape["k"], shape.get("pan_corner_r"), shape.get("pan_dome_r"))
+    return shape["k"] if x <= arc.cx else arc.cz + math.sqrt(arc.radius ** 2 - (x - arc.cx) ** 2)
+
+
+_X = CROSS["drive_m"] / 4                                          # 2.0
+CROSS_PAN_CORNER = {**CROSS, "head": "pan"}                       # flat top out to x = 4.73
+# Flat top out to x = 1.79 only, so the lines at x = 3.5 end on the corner arc.
+CROSS_PAN_WIDE_CORNER = {**CROSS, "head": "pan", "pan_corner_r": 6.2, "drive_m": 14.0}
+_X_WIDE = CROSS_PAN_WIDE_CORNER["drive_m"] / 4
+CROSS_RAISED = {**CROSS, "head": "raised", "k": 5.0, "raised_f": 1.5}
+_CROSS_LINE_Z = {
+    "cheese": (CROSS, (CROSS["k"] - 2.0, CROSS["k"])),
+    "countersunk": ({**CROSS, "head": "countersunk"}, (0.0, CROSS["k"])),
+    "raised": (CROSS_RAISED, (CROSS_RAISED["k"], _lens_z(CROSS_RAISED, _X))),
+    "pan_flat_top": (CROSS_PAN_CORNER, (CROSS["k"] - 2.0, CROSS["k"])),
+    "pan_corner": (CROSS_PAN_WIDE_CORNER,
+                   (_pan_z(CROSS_PAN_WIDE_CORNER, _X_WIDE) - 2.0,
+                    _pan_z(CROSS_PAN_WIDE_CORNER, _X_WIDE))),
+    "pan_dome": (PAN_DOME, (_pan_z(PAN_DOME, _X) - 2.0, _pan_z(PAN_DOME, _X))),
+}
+
+
+def _model_lines(symbols):
+    """Side-view segments ((u, v), (u, v)) back in model terms: (x, (z low, z high))."""
+    return sorted((round(a[1], 9), tuple(sorted((-a[0], -b[0])))) for a, b in symbols
+                  if a[1] == b[1])
+
+
+@pytest.mark.parametrize("case", list(_CROSS_LINE_Z))
+def test_cross_side_view_lines_sit_a_quarter_recess_off_the_axis(case):
+    shape, _ = _CROSS_LINE_Z[case]
+    symbols = slotted_screw_views(**shape).side_symbols
+    assert len(symbols) == 2
+    offset = shape["drive_m"] / 4
+    assert [x for x, _ in _model_lines(symbols)] == [-offset, offset]
+
+
+@pytest.mark.parametrize("case", list(_CROSS_LINE_Z))
+def test_cross_side_view_lines_span_the_recess_of_the_head(case):
+    shape, (z_low, z_high) = _CROSS_LINE_Z[case]
+    for _, (low, high) in _model_lines(slotted_screw_views(**shape).side_symbols):
+        assert (low, high) == pytest.approx((z_low, z_high), abs=1e-9)
+
+
+def test_pan_side_view_lines_end_on_the_rounded_corner():
+    assert _pan_z(CROSS_PAN_WIDE_CORNER, _X_WIDE) < CROSS["k"] - 0.1
+
+
+def test_registry_hands_out_the_simplified_views_of_a_slotted_screw():
+    assert simplified_views("slotted_screw", CROSS).front_mark == DriveMark("cross", CROSS["dk"])
+
+
+def test_registry_has_no_simplified_views_for_a_hex_nut():
+    assert simplified_views("hex_nut", {"s": 18.0, "m": 10.8, "bore": 10.2}) is None

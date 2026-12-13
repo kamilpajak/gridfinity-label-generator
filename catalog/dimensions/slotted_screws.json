@@ -135,10 +135,10 @@
 			"d_shank": 10.0,
 			"drive_w": 2.8,
 			"drive_t": 4.0,
-			"drive_m": 10.1
+			"drive_m": 10.0
 		},
 		"hardwareType": "screw",
-		"source": "ISO 7046 / DIN 965 cross-recess countersunk (flat) head machine screw, M10 x 30 (representative length; M10, not M12). dk=18.3 (max) and k=5.0 (max) tabulated, cross-checked across the BSN Fastener ISO 7046-1 catalog, the Lubker ISO 7046-1 table and the Fasten.it ISO 7046-1 table (all dk max 18.3, k max 5.0 for M10; ISO 2009 slotted csk matches). Cross recess is ISO 4757 recess No. 4: drive_m=10.1 tabulated surface reference diameter (type H). drive_t=4.0 is a representative recess depth chosen < head height k=5.0 (the true ISO 7721 penetration ~5.2 mm would pierce the thin envelope head floor); drive_w=2.8 representative arm width. The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
+		"source": "ISO 7046 / DIN 965 cross-recess countersunk (flat) head machine screw, M10 x 30 (representative length; M10, not M12). dk=18.3 (max) and k=5.0 (max) tabulated, cross-checked across the BSN Fastener ISO 7046-1 catalog, the Lubker ISO 7046-1 table and the Fasten.it ISO 7046-1 table (all dk max 18.3, k max 5.0 for M10; ISO 2009 slotted csk matches). Cross recess is ISO 4757 recess No. 4: drive_m=10.0 is the tabulated type H reference diameter (m ref), cross-checked across the ISO 7046-1:2011 Table 1 preview, the Fasten.it ISO 7046-1 table and the FreeCAD Fasteners Workbench ISO 7046 data. drive_t=4.0 is representative: ISO 7046-1:2011 Table 1 gives a type H penetration of 5.1-5.7 for M10 (gauged as ISO 7721-2 specifies), but the generator's per-head floor guard accepts only drive_t < k - 0.1 = 4.9. drive_w=2.8 is a representative arm width. The cross recess is a representative tapered-pyramidal icon, not the dimensioned ISO 4757 curve. d_shank=10.0 (M10 major).",
 		"verified": true,
 		"designations": [{ "system": "ISO", "code": "7046" }]
 	},
@@ -159,12 +159,12 @@
 			"length": 30.0,
 			"d_shank": 10.0,
 			"drive_w": 2.8,
-			"drive_t": 4.0,
+			"drive_t": 5.75,
 			"drive_m": 10.4,
 			"raised_f": 2.3
 		},
 		"hardwareType": "screw",
-		"source": "ISO 7047 / DIN 966 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). DIN 966 is its DIN counterpart and aliases this base (Würth DIN-EN-ISO conversion table; Aspen Fasteners DIN 966 sheet). dk=18.3, countersunk head height k=5.0 and raised-lens height raised_f=2.3 (f approx) tabulated, cross-checked across the ISO 7047:2011 Table 1 preview, the Fuller Fasteners ISO 7047 table and the TaurusFix ISO 7047 M10 sheet. The lens is a spherical cap of height raised_f over dk, so its radius is 19.35, which agrees with the tabulated rf approx 19.5. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.4 is the tabulated type H reference diameter (m ref; the same three tables and the FreeCAD Fasteners Workbench data). drive_t=4.0 is a representative depth: ISO 7047 tabulates a type H penetration of 5.5-6.0, measured from the apex of the lens, but the generator accepts only drive_t < k - 0.1 = 4.9. drive_w=2.8 is a representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
+		"source": "ISO 7047 / DIN 966 cross-recess raised countersunk (oval) head machine screw, M10 x 30 (representative length; M10, not M12). DIN 966 is its DIN counterpart and aliases this base (Würth DIN-EN-ISO conversion table; Aspen Fasteners DIN 966 sheet). dk=18.3, countersunk head height k=5.0 and raised-lens height raised_f=2.3 (f approx) tabulated, cross-checked across the ISO 7047:2011 Table 1 preview, the Fuller Fasteners ISO 7047 table and the TaurusFix ISO 7047 M10 sheet. The lens is a spherical cap of height raised_f over dk, so its radius is 19.35, which agrees with the tabulated rf approx 19.5. Cross recess is ISO 4757 recess No. 4 for M10: drive_m=10.4 is the tabulated type H reference diameter (m ref; the same three tables and the FreeCAD Fasteners Workbench raised countersunk data). drive_t=5.75 is the middle of the tabulated type H penetration 5.5-6.0 (the ISO 7047:2011 Table 1 preview, the Fuller Fasteners ISO 7047 table and the TaurusFix ISO 7047 M10 sheet). The penetration is gauged from the ISO 4757 clause 2.2 reference plane, where the recess wings meet the crown; the generator cuts the recess from the lens apex as a modelling simplification. drive_w=2.8 is a representative arm width. The cross recess is a representative tapered-pyramidal icon, not the ISO 4757 curve. d_shank=10.0 (M10 major).",
 		"verified": true,
 		"designations": [{ "system": "ISO", "code": "7047" }]
 	},

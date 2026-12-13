@@ -316,6 +316,7 @@ def test_nut_preset_renders_two_height_aligned_views(tmp_path):
 CHEESE = dict(head="cheese", drive="slot", dk=16.0, k=6.0, length=30.0, d_shank=10.0,
               drive_w=2.5, drive_t=2.0)
 CSK = {**CHEESE, "head": "countersunk"}
+CROSS = {**CHEESE, "drive": "cross", "drive_m": 8.0, "drive_w": 2.0, "drive_t": 2.0}
 
 _NUM = r"-?\d+(?:\.\d+)?"
 _END_TOLERANCE = 1e-3
@@ -353,68 +354,200 @@ def _polylines(group) -> list[list[tuple[float, float]]]:
     return shapes
 
 
-def test_default_front_arguments_leave_the_output_unchanged(tmp_path: Path):
+def _uncut(shape):
     from catalog.models.slotted_screw import slotted_screw
+
+    return slotted_screw(**{**shape, "cut_drive": False})
+
+
+def _simplified_svg(tmp_path: Path, shape, name="simplified", **views_kwargs) -> str:
+    from catalog.drive_marks import DriveMark
     from catalog.render import render_two_views, DEFAULT_AXIS_Z
+    from catalog.views import SimplifiedViews
 
-    part = slotted_screw(**CHEESE)
-    plain, explicit = tmp_path / "plain.svg", tmp_path / "explicit.svg"
-    render_two_views(part, DEFAULT_AXIS_Z, str(plain))
-    render_two_views(part, DEFAULT_AXIS_Z, str(explicit), front_part=None, front_symbols=(),
-                     front_hidden=True)
+    part = _uncut(shape)
+    kwargs = {"front_part": part, "side_part": part,
+              "front_mark": DriveMark(shape["drive"], shape["dk"]), **views_kwargs}
+    out = tmp_path / f"{name}.svg"
+    render_two_views(part, DEFAULT_AXIS_Z, str(out), views=SimplifiedViews(**kwargs))
+    return out.read_text()
 
-    assert plain.read_bytes() == explicit.read_bytes()
+
+def _layer_ids(svg_text: str) -> set[str]:
+    import xml.etree.ElementTree as ET
+
+    return {g.get("id") for g in ET.fromstring(svg_text).iter()
+            if g.tag.rsplit("}", 1)[-1] == "g" and g.get("id")}
 
 
-def test_front_symbols_are_drawn_once_on_the_visible_layer(tmp_path: Path):
-    from catalog.models.slotted_screw import slotted_screw
-    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+# Committed base drawings of three families without simplified views: a nut, a socket
+# screw with hidden lines and a washer.
+_UNCHANGED_IDS = ("iso4032", "iso4762", "din125")
 
-    out = tmp_path / "symbol.svg"
-    render_two_views(slotted_screw(**CHEESE), DEFAULT_AXIS_Z, str(out),
-                     front_symbols=(((-1.0, -1.0), (1.0, 1.0)),))
-    svg = out.read_text()
+
+@pytest.mark.parametrize("sid", _UNCHANGED_IDS)
+def test_render_without_views_matches_the_committed_drawing_byte_for_byte(tmp_path: Path, sid):
+    from catalog.build_catalog import _load_dimensions
+    from catalog.models._registry import build_part
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    entry = _load_dimensions("catalog/dimensions")[sid]
+    out = tmp_path / f"{sid}.svg"
+    render_two_views(build_part(entry["family"], entry["shape"]),
+                     preset_for_hardware_type(entry["hardwareType"]), str(out), views=None)
+
+    assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
+
+
+# Committed base drawings in simplified views: one slot head and one cross-recess head.
+_SIMPLIFIED_IDS = ("din84", "iso7046")
+
+
+@pytest.mark.parametrize("sid", _SIMPLIFIED_IDS)
+def test_render_with_simplified_views_matches_the_committed_drawing_byte_for_byte(
+        tmp_path: Path, sid):
+    from catalog.build_catalog import _load_dimensions
+    from catalog.models._registry import build_part, simplified_views
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    entry = _load_dimensions("catalog/dimensions")[sid]
+    out = tmp_path / f"{sid}.svg"
+    render_two_views(build_part(entry["family"], entry["shape"]),
+                     preset_for_hardware_type(entry["hardwareType"]), str(out),
+                     views=simplified_views(entry["family"], entry["shape"]))
+
+    assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
+
+
+def test_side_point_maps_the_model_axis_onto_the_side_view():
+    from catalog.views import side_point, side_segment
+
+    assert side_point(6.0, 2.0) == (-6.0, 2.0)
+    assert side_segment(6.0, 2.0, 0.0, -2.0) == ((-6.0, 2.0), (0.0, -2.0))
+
+
+def test_simplified_render_has_no_hidden_group(tmp_path: Path):
+    svg = _simplified_svg(tmp_path, CHEESE)
+
+    assert "Hidden" not in _layer_ids(svg)
+    assert {"Visible", "Center", "Solid"} <= _layer_ids(svg)
+
+
+def test_side_symbols_are_drawn_once_on_visible_shifted_with_the_side_view(tmp_path: Path):
+    from catalog.views import side_segment
+
+    symbol = side_segment(CHEESE["k"], 2.0, 0.0, 2.0)
+    svg = _simplified_svg(tmp_path, CHEESE, side_symbols=(symbol,))
+    # Head view spans x in [-dk/2, dk/2]; the side view starts gap_mm later at u = -k.
+    shift = CHEESE["dk"] / 2 + 4.0 + CHEESE["k"]
+    expected = [(u + shift, v) for u, v in symbol]
 
     def is_symbol(points):
-        return (len(points) == 2
-                and points[0] == pytest.approx((-1.0, -1.0), abs=1e-3)
-                and points[1] == pytest.approx((1.0, 1.0), abs=1e-3))
+        return len(points) == 2 and all(
+            math.dist(p, q) < 1e-3 for p, q in zip(sorted(points), sorted(expected)))
 
     assert sum(is_symbol(p) for p in _polylines(_layer(svg, "Visible"))) == 1
-    assert not any(is_symbol(p) for p in _polylines(_layer(svg, "Hidden")))
     assert not any(is_symbol(p) for p in _polylines(_layer(svg, "Center")))
 
 
-@pytest.mark.parametrize("shape", [CHEESE, CSK], ids=["cheese", "countersunk"])
-def test_axial_view_head_outline_is_one_closed_circle(tmp_path: Path, shape):
-    from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
-    from catalog.render import render_two_views, DEFAULT_AXIS_Z
+def test_side_part_is_projected_in_place_of_part(tmp_path: Path):
+    longer = {**CHEESE, "length": 50.0}
+    svg = _simplified_svg(tmp_path, CHEESE, side_part=_uncut(longer))
 
-    front_part, front_symbols = slotted_screw_axial_view(**shape)
-    out = tmp_path / "axial.svg"
-    render_two_views(slotted_screw(**shape), DEFAULT_AXIS_Z, str(out),
-                     front_part=front_part, front_symbols=front_symbols)
+    shift = CHEESE["dk"] / 2 + 4.0 + CHEESE["k"]
+    xs = [x for pts in _polylines(_layer(svg, "Visible")) for x, _ in pts]
+    assert max(xs) == pytest.approx(shift + longer["length"], abs=1e-3)
+
+
+def _solid_paths(svg_text: str) -> list[list[tuple[float, float]]]:
+    return _polylines(_layer(svg_text, "Solid"))
+
+
+def _dot_mm(svg_text: str) -> float:
+    from catalog.render import dots_to_drawing_mm
+
+    return dots_to_drawing_mm(1.0, _stroke_width(svg_text, "Visible"))
+
+
+def test_solid_layer_is_filled_black_without_an_outline(tmp_path: Path):
+    solid = _layer(_simplified_svg(tmp_path, CHEESE), "Solid")
+
+    assert solid.get("fill") == "rgb(0,0,0)"
+    assert solid.get("stroke") == "none"
+
+
+@pytest.mark.parametrize("drive", ["slot", "cross"])
+def test_solid_layer_holds_the_drive_mark_polygon(tmp_path: Path, drive):
+    from catalog.drive_marks import DriveMark, mark_polygons
+
+    shape = CHEESE if drive == "slot" else CROSS
+    svg = _simplified_svg(tmp_path, shape, name=drive)
+    (expected,) = mark_polygons(DriveMark(drive, shape["dk"]), _dot_mm(svg))
+
+    (path,) = _solid_paths(svg)
+    if math.dist(path[0], path[-1]) < _END_TOLERANCE:
+        path = path[:-1]
+    assert len(path) == len(expected)
+    assert all(math.dist(p, q) < 2e-3 for p, q in zip(path, expected))
+
+
+def test_slot_mark_keeps_its_dot_floor_on_a_small_head(tmp_path: Path):
+    # A 4 mm head on a 60 mm screw: 0.16 D is far below 4.5 printed dots.
+    small = {**CHEESE, "dk": 4.0, "k": 2.0, "d_shank": 2.0, "length": 60.0,
+             "drive_w": 0.6, "drive_t": 0.5}
+    svg = _simplified_svg(tmp_path, small)
+    dot = _dot_mm(svg)
+    assert 0.16 * small["dk"] < 4.5 * dot
+
+    (path,) = _solid_paths(svg)
+    across = [(y - x) / math.sqrt(2) for x, y in path]
+    assert max(across) - min(across) == pytest.approx(4.5 * dot, abs=2e-3)
+
+
+def _distance_to_segment(p, a, b) -> float:
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def test_head_view_centre_lines_stay_outside_the_head_circle(tmp_path: Path):
+    svg = _simplified_svg(tmp_path, CHEESE)
+    radius = CHEESE["dk"] / 2
+
+    segments = [pts for pts in _polylines(_layer(svg, "Center")) if len(pts) == 2]
+    assert all(_distance_to_segment((0.0, 0.0), a, b) >= radius - _END_TOLERANCE
+               for a, b in segments)
+    stub_starts = {(round(a[0], 3), round(a[1], 3)) for a, _ in segments}
+    assert {(radius, 0.0), (-radius, 0.0), (0.0, radius), (0.0, -radius)} <= stub_starts
+
+
+def test_side_view_centre_line_still_crosses_the_side_view(tmp_path: Path):
+    svg = _simplified_svg(tmp_path, CHEESE)
+    side_start = CHEESE["dk"] / 2 + 4.0
+    side_end = side_start + CHEESE["k"] + CHEESE["length"]
+    middle = (side_start + side_end) / 2
+
+    on_axis = [(a, b) for a, b in (pts for pts in _polylines(_layer(svg, "Center"))
+                                   if len(pts) == 2)
+               if abs(a[1]) < 1e-3 and abs(b[1]) < 1e-3]
+    assert any(math.isclose(a[0], middle, abs_tol=1e-3) for a, _ in on_axis)
+    assert max(max(a[0], b[0]) for a, b in on_axis) > side_end
+
+
+CHEESE_CROWN = {**CHEESE, "crown_r": 0.5}
+
+
+@pytest.mark.parametrize("shape", [CHEESE, CSK, CHEESE_CROWN],
+                         ids=["cheese", "countersunk", "cheese_crown"])
+def test_simplified_head_outline_is_one_closed_circle(tmp_path: Path, shape):
+    svg = _simplified_svg(tmp_path, shape)
 
     radius = shape["dk"] / 2
     closed_circles = [
-        pts for pts in _polylines(_layer(out.read_text(), "Visible"))
+        pts for pts in _polylines(_layer(svg, "Visible"))
         if len(pts) > 2
         and math.dist(pts[0], pts[-1]) < _END_TOLERANCE
         and all(abs(math.hypot(x, y) - radius) < _RADIUS_TOLERANCE for x, y in pts)
     ]
     assert len(closed_circles) == 1
-
-
-def test_front_hidden_false_drops_hidden_edges_from_the_front_view_only(tmp_path: Path):
-    from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
-    from catalog.render import render_two_views, DEFAULT_AXIS_Z
-
-    front_part, front_symbols = slotted_screw_axial_view(**CHEESE)
-    out = tmp_path / "simplified.svg"
-    render_two_views(slotted_screw(**CHEESE), DEFAULT_AXIS_Z, str(out), front_part=front_part,
-                     front_symbols=front_symbols, front_hidden=False)
-
-    hidden = _polylines(_layer(out.read_text(), "Hidden"))
-    front_edge = CHEESE["dk"] / 2 + _RADIUS_TOLERANCE
-    assert not [p for p in hidden if all(x <= front_edge for x, _ in p)]
-    assert [p for p in hidden if all(x > front_edge for x, _ in p)]

@@ -5,7 +5,7 @@ from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 
 from catalog.schema import validate_entry
-from catalog.models._registry import build_part, axial_view, is_ready
+from catalog.models._registry import build_part, is_ready, simplified_views
 from catalog.render import render_two_views, preset_for_hardware_type
 
 
@@ -48,13 +48,8 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
             ready = is_ready(entry["family"])
             part = build_part(entry["family"], entry["shape"])
             svg_path = out / f"{sid}.svg"
-            axial = axial_view(entry["family"], entry["shape"])
-            front_part, front_symbols = axial if axial else (None, ())
-            render_two_views(
-                part, preset_for_hardware_type(entry["hardwareType"]), str(svg_path),
-                front_part=front_part, front_symbols=front_symbols,
-                front_hidden=axial is None,
-            )
+            render_two_views(part, preset_for_hardware_type(entry["hardwareType"]), str(svg_path),
+                             views=simplified_views(entry["family"], entry["shape"]))
             sha = hashlib.sha256(svg_path.read_bytes()).hexdigest()
             manifest["standards"][sid] = {
                 "svg": f"{sid}.svg",
@@ -107,6 +102,11 @@ def build(dimensions_dir: str, out_dir: str, manifest_path: str) -> dict:
     return report
 
 
-if __name__ == "__main__":
+def main() -> int:
     r = build("catalog/dimensions", "catalog/out", "catalog/out/manifest.json")
     print(json.dumps({k: (v if k != "ok" else len(v)) for k, v in r.items()}, indent=2))
+    return 1 if r["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

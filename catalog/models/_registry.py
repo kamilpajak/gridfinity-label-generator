@@ -23,7 +23,7 @@ from catalog.models.retaining_ring import retaining_ring
 from catalog.models.hex_bolt import hex_bolt
 from catalog.models.socket_screw import socket_screw
 from catalog.models.set_screw import set_screw
-from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+from catalog.models.slotted_screw import slotted_screw, slotted_screw_views
 from catalog.models.stud import stud
 from catalog.models.carriage_bolt import carriage_bolt
 from catalog.models.prism_head_bolt import prism_head_bolt
@@ -37,6 +37,7 @@ from catalog.models.shoulder_screw import shoulder_screw
 from catalog.models.square_head_bolt import square_head_bolt
 from catalog.models.turnbuckle_nut import turnbuckle_nut
 from catalog.models.knurled_screw_high import knurled_screw_high
+from catalog.views import SimplifiedViews
 
 KNOWN_FAMILIES = {
     "flat_washer": flat_washer,
@@ -159,10 +160,10 @@ def is_ready(family: str) -> bool:
     )
 
 
-AXIAL_VIEWS = {"slotted_screw": slotted_screw_axial_view}
+SIMPLIFIED_VIEWS = {"slotted_screw": slotted_screw_views}
 
 
-def axial_view(family: str, shape: dict):
-    """(uncut part, drive-symbol segments) for the family's axial view, or None."""
-    builder = AXIAL_VIEWS.get(family)
+def simplified_views(family: str, shape: dict) -> SimplifiedViews | None:
+    """The family's views in ISO 6410-3 simplified form, or None to project the part as is."""
+    builder = SIMPLIFIED_VIEWS.get(family)
     return builder(**shape) if builder else None

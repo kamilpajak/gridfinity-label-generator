@@ -992,8 +992,8 @@
 		"din85": {
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "e6c4e1f9b17809319491ab45b664b1b349a500167bc70174178ccf60c3d944a9",
-			"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 \u2014 M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0, k=6.0 and the top corner radius rf=pan_corner_r=3.0 tabulated, cross-checked across the ISO 1580:2011 Table 1 preview, the Ferrobend DIN 85 table and the Vidasan DIN 85 / ISO 1580 table (the last two print rf as rt; the 16 mm dk is the M8 row). The head is drawn the way ISO 1580:2011 Figure 1 and the December 1972 DIN 85 sheet draw it: a flat top, a top corner rounded with rf, and a side wall that widens toward the bearing face, where it reaches dk. The wall taper of 5 degrees is representative: both drawings give only a maximum of 5 degrees and no table gives a value. The flat top diameter (about 13.5) is not tabulated; it follows from dk, k, rf and that taper. Slot width n=drive_w=2.5 is the tabulated nominal (cut slot 2.56-2.81). Slot depth t=drive_t=2.6 lies inside the tabulated range: t min 2.4 (ISO 1580:2011 preview, Ferrobend, Vidasan), 2.4-3.0 in the 1972 DIN 85 sheet. d_shank=10.0 (M10 major).",
+			"sha256": "ce3eb9ec212e7909f338d8dd6cea8798e3f167fc0e24b2f9cb39696e36618014",
+			"source": "DIN 85 / ISO 1580 slotted pan head machine screw, M10 x 30 (representative length; M10, not M12 \u2014 M12 exceeds the DIN 85 / ISO 1580 range). dk=20.0, k=6.0 and the top corner radius rf=pan_corner_r=3.0 tabulated, cross-checked across the ISO 1580:2011 Table 1 preview, the Ferrobend DIN 85 table and the Vidasan DIN 85 / ISO 1580 table (the last two print rf as rt; the 16 mm dk is the M8 row). The head is drawn the way ISO 1580:2011 Figure 1 and the December 1972 DIN 85 sheet draw it: a flat top, a top corner rounded with rf, and a side wall that widens toward the bearing face, where it reaches dk. Wall, corner and flat top meet tangent, so the two rings between them are not drawn as edges. The wall taper of 5 degrees is representative: both drawings give only a maximum of 5 degrees and no table gives a value. The flat top diameter (about 13.5) is not tabulated; it follows from dk, k, rf and that taper. Slot width n=drive_w=2.5 is the tabulated nominal (cut slot 2.56-2.81). Slot depth t=drive_t=2.6 lies inside the tabulated range: t min 2.4 (ISO 1580:2011 preview, Ferrobend, Vidasan), 2.4-3.0 in the 1972 DIN 85 sheet. d_shank=10.0 (M10 major).",
 			"svg": "din85.svg"
 		},
 		"din9021": {
@@ -1421,7 +1421,7 @@
 			"alias_of": "din85",
 			"family": "slotted_screw",
 			"ready": false,
-			"sha256": "e6c4e1f9b17809319491ab45b664b1b349a500167bc70174178ccf60c3d944a9",
+			"sha256": "ce3eb9ec212e7909f338d8dd6cea8798e3f167fc0e24b2f9cb39696e36618014",
 			"source": "ISO 1580 slotted pan head, M10 \u2014 same head as DIN 85 (dk=20.0, k=6.0, top corner radius rf=3.0), aliases the DIN base. Confirmed vs the ISO 1580:2011 Table 1 preview and the Vidasan DIN 85 / ISO 1580 table.",
 			"svg": "din85.svg"
 		},

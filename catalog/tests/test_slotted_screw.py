@@ -1,9 +1,10 @@
 import math
 
 import pytest
-from build123d import Box, GeomType, Pos
+from build123d import Box, Pos
 
 from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
+from catalog.render import DEFAULT_AXIS_Z
 
 # Synthetic fixtures (NOT real standards). Head z in [0, k] (raised -> k+raised_f); shank z in
 # [-length, 0]. Slot: width drive_w in X, spans Y edge-to-edge (horizontal in the end view), depth
@@ -11,6 +12,8 @@ from catalog.models.slotted_screw import slotted_screw, slotted_screw_axial_view
 CHEESE = dict(head="cheese", drive="slot", dk=16.0, k=6.0, length=30.0, d_shank=10.0,
               drive_w=2.5, drive_t=2.0)
 PAN = {**CHEESE, "head": "pan"}
+# Default pan corner (radius k/2 = 3, centre z = 3) meets the 5 degree wall on a ring at z = 3.26.
+_PAN_RING_Z = 3.0 + 3.0 * math.sin(math.radians(5.0))
 CSK = {**CHEESE, "head": "countersunk"}
 RAISED = {**CHEESE, "head": "raised", "k": 5.0, "raised_f": 1.5}       # cone k=5, lens to z=6.5
 CROSS = {**CHEESE, "drive": "cross", "drive_m": 8.0, "drive_w": 2.0, "drive_t": 2.0}
@@ -85,12 +88,46 @@ def test_slotted_pan_head_has_a_flat_top():
     assert _solid_at(part, 4.0, 0.0, PAN["k"] - 0.2, probe=0.3)
 
 
-def test_slotted_pan_wall_and_corner_are_one_face():
-    # Two tangent faces would be projected with a seam line across the head in the side view.
-    part = slotted_screw(**PAN, cut_drive=False)
-    curved = [f for f in part.faces()
-              if f.geom_type != GeomType.PLANE and f.bounding_box().min.Z > -1e-6]
-    assert len(curved) == 1
+def _visible_edges(part, origin, up):
+    return part.project_to_viewport(viewport_origin=origin, viewport_up=up)[0]
+
+
+@pytest.mark.parametrize("shape", [CHEESE, PAN, PAN_DOME, {**CROSS, "head": "pan"}, RAISED],
+                         ids=["cheese", "pan", "pan_dome", "pan_cross", "raised"])
+def test_axial_view_of_the_uncut_head_draws_only_its_outline(shape):
+    # A tangent edge or the seam of a revolved face would show as a second circle or a radial bar.
+    part, _ = slotted_screw_axial_view(**shape)
+    edges = _visible_edges(part, DEFAULT_AXIS_Z.front_origin, DEFAULT_AXIS_Z.front_up)
+    sizes = [(round(e.bounding_box().size.X, 3), round(e.bounding_box().size.Y, 3)) for e in edges]
+    assert sizes == [(shape["dk"], shape["dk"])]
+
+
+def _side_view_uprights(shape):
+    """Visible edges of the side view that stand across the screw axis, as (z, length) pairs.
+    The bearing face (z = 0, as long as dk) and the shank end (z = -length, as long as d_shank)
+    give the scale of the view."""
+    edges = _visible_edges(slotted_screw(**shape), DEFAULT_AXIS_Z.side_origin,
+                           DEFAULT_AXIS_Z.side_up)
+    upright = [(e.bounding_box().center().X, e.bounding_box().size.Y) for e in edges
+               if e.bounding_box().size.X < 0.5 and e.bounding_box().size.Y > 1.0]
+    x_face = next(x for x, h in upright if abs(h - shape["dk"]) < 0.01)
+    x_end = next(x for x, h in upright if abs(h - shape["d_shank"]) < 0.01)
+    per_mm = (x_face - x_end) / shape["length"]
+    return [(round((x - x_face) / per_mm, 2), round(h, 2)) for x, h in upright]
+
+
+@pytest.mark.parametrize("drive_t", [2.0, 3.5],
+                         ids=["slot_above_the_ring", "slot_through_the_ring"])
+def test_slotted_pan_side_view_draws_no_line_where_wall_meets_corner(drive_t):
+    uprights = _side_view_uprights({**PAN, "drive_t": drive_t})
+    assert [(z, h) for z, h in uprights if abs(z - _PAN_RING_Z) < 0.1] == []
+
+
+def test_slotted_pan_side_view_keeps_the_slot_floor():
+    # The floor (z = 4.0) ends on the rounded corner, above the ring where the wall ends.
+    uprights = _side_view_uprights(PAN)
+    floor_z = PAN["k"] - PAN["drive_t"]
+    assert [h for z, h in uprights if abs(z - floor_z) < 0.1] == [PAN["drive_w"]]
 
 
 def test_pan_corner_radius_sets_how_much_of_the_top_stays_flat():

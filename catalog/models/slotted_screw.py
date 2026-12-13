@@ -21,10 +21,15 @@ import math
 from typing import NamedTuple
 
 from build123d import (
-    BuildPart, BuildSketch, BuildLine, Polygon, Polyline, Line, Rectangle, Sphere, Box, Edge, Wire,
+    BuildPart, BuildSketch, BuildLine, Polygon, Polyline, Line, Rectangle, Sphere, Box, Edge, Face,
     Plane, Axis, Align, Mode, Locations, add, revolve, loft, make_face,
 )
-from OCP.BRepAlgo import BRepAlgo
+from OCP.BRep import BRep_Builder
+from OCP.GeomAbs import GeomAbs_CN
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+from OCP.TopExp import TopExp
+from OCP.TopoDS import TopoDS
+from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 
 from catalog.models.screw_common import _screw_shank
 
@@ -38,6 +43,7 @@ _MIN_FLOOR_MM = 0.1          # minimum head metal left below the blind recess fl
 _PAN_WALL_TAPER_DEG = 5.0    # representative: ISO 1580 Figure 1 gives only "max 5 deg"
 _PAN_CORNER_K_RATIO = 0.5    # representative corner radius / k when a pan head is given no radius
 _PAN_MIN_WALL_MM = 0.1       # shortest side wall a pan head keeps below its arc
+_TANGENT_MIN_COS = 1.0 - 1e-9   # two face normals this close are one direction (0.003 degrees)
 
 
 def _spherical_cap(base_r: float, base_z: float, height: float):
@@ -83,6 +89,22 @@ def _pan_arc(dk: float, k: float, corner_r: float | None, dome_r: float | None) 
     return _PanArc(flat_x, k - corner_r, corner_r, _PAN_WALL_TAPER_DEG)
 
 
+def _hide_tangent_edges(part) -> None:
+    """Flags as CN every edge where two different faces meet with the same normal.
+    build123d 0.11.1 draws the edge between two tangent faces (HLR class Rg1Line) as a visible
+    line; an edge flagged CN is not drawn."""
+    ancestors = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(part.wrapped, TopAbs_EDGE, TopAbs_FACE, ancestors)
+    for i in range(1, ancestors.Extent() + 1):
+        faces = [TopoDS.Face_s(f) for f in ancestors.FindFromIndex(i)]
+        if len(faces) != 2 or faces[0].IsSame(faces[1]):
+            continue
+        edge = TopoDS.Edge_s(ancestors.FindKey(i))
+        mid = Edge(edge).position_at(0.5)
+        if Face(faces[0]).normal_at(mid).dot(Face(faces[1]).normal_at(mid)) > _TANGENT_MIN_COS:
+            BRep_Builder().Continuity(edge, faces[0], faces[1], GeomAbs_CN)
+
+
 def _head_solid(head: str, dk: float, k: float, d_shank: float,
                 crown_r: float | None, raised_f: float | None,
                 pan_corner_r: float | None = None, pan_dome_r: float | None = None):
@@ -105,10 +127,6 @@ def _head_solid(head: str, dk: float, k: float, d_shank: float,
         wall_top, top = arc.at(arc.start_deg), (arc.cx, k)
         side = [Edge.make_line((r, 0.0), wall_top),
                 Edge.make_three_point_arc(wall_top, arc.at((arc.start_deg + 90.0) / 2.0), top)]
-        if pan_dome_r is None:
-            # Wall and corner meet tangent, and build123d 0.11.1 projects the seam between two
-            # tangent faces as a visible line across the head. One edge makes them one face.
-            side = [Edge(BRepAlgo.ConcatenateWireC0_s(Wire(side).wrapped))]
         with BuildPart() as bp:
             with BuildSketch(Plane.XZ):
                 with BuildLine():
@@ -252,6 +270,8 @@ def slotted_screw(head: str, drive: str, dk: float, k: float, length: float, d_s
         if cut_drive:
             add(cutter, mode=Mode.SUBTRACT)                      # slot / cross recess from the top
     part = bp.part
+    # After the cut: it splits a tangent ring the slot reaches, and one piece then loses the flag.
+    _hide_tangent_edges(part)
     if part.volume <= 0:                                         # net guard (not is_valid -- sewn-shell)
         raise ValueError("slotted_screw: produced an empty solid")
     if len(part.solids()) != 1:                                  # head and shank must FUSE, not touch

@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from build123d import Box, Pos
 
@@ -103,3 +105,36 @@ def test_guards():
         _part(socket_af=16.0)                # socket reaches r=9.24 >= dk/2 - wall
     with pytest.raises(ValueError):
         _part(tip_chamfer=D_THREAD)          # rejected by _screw_shank (chamfer >= radius)
+
+
+def _top_face(part):
+    from build123d import Axis
+
+    return part.faces().sort_by(Axis.Z)[-1]
+
+
+def test_uncut_shoulder_screw_keeps_the_socket_prism():
+    prism = math.sqrt(3.0) / 2.0 * SOCKET_AF ** 2 * SOCKET_DEPTH
+    assert _part(cut_drive=False).volume == pytest.approx(_part().volume + prism)
+
+
+def test_uncut_shoulder_screw_head_top_is_one_full_disc():
+    top = _top_face(_part(cut_drive=False))
+    assert len(top.inner_wires()) == 0
+    assert top.area == pytest.approx(math.pi * (DK / 2.0) ** 2)
+
+
+def test_shoulder_screw_cut_drive_defaults_to_cutting_the_socket():
+    assert _part().volume == _part(cut_drive=True).volume
+    assert len(_top_face(_part()).inner_wires()) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {"dk": 0.0}, {"d_thread": D_SHOULDER}, {"d_shoulder": DK}, {"socket_depth": K},
+    {"socket_af": 16.0}, {"tip_chamfer": D_THREAD},
+])
+def test_uncut_shoulder_screw_rejects_what_the_cut_build_rejects(bad):
+    with pytest.raises(ValueError):
+        _part(**bad)
+    with pytest.raises(ValueError):
+        _part(**bad, cut_drive=False)

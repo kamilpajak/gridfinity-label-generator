@@ -30,13 +30,17 @@ _SQRT3 = 3.0 ** 0.5
 
 def shoulder_screw(dk: float, k: float, d_shoulder: float, shoulder_len: float,
                    d_thread: float, thread_len: float, socket_af: float,
-                   socket_depth: float, tip_chamfer: float | None = None):
+                   socket_depth: float, tip_chamfer: float | None = None,
+                   cut_drive: bool = True):
     """ISO 7379 shoulder screw: cylindrical head of diameter ``dk`` and height ``k`` with a
     blind hex socket (across-flats ``socket_af``, depth ``socket_depth``) in its top face
     (z in [0, k]); a ground shoulder cylinder ``d_shoulder`` x ``shoulder_len``
     (z in [-shoulder_len, 0]); and a reduced smooth thread envelope ``d_thread`` x
     ``thread_len`` below it (optional 45-degree lead ``tip_chamfer`` at the free end).
     No drawn thread, no bore.
+
+    ``cut_drive=False`` returns the same screw with the socket left uncut, after the same
+    validation.
     """
     for name, val in (("dk", dk), ("k", k), ("d_shoulder", d_shoulder),
                       ("shoulder_len", shoulder_len), ("d_thread", d_thread),
@@ -77,11 +81,11 @@ def shoulder_screw(dk: float, k: float, d_shoulder: float, shoulder_len: float,
         # Thread envelope: the shared shank dropped so its top face sits on the shoulder end
         # (z = -shoulder_len) — face contact -> fuses on add.
         add(Pos(0.0, 0.0, -shoulder_len) * thread)
-        # Blind hex drive socket cut from the head top face (socket_screw hex idiom).
-        with BuildSketch(Plane.XY.offset(floor_z)):
-            RegularPolygon(radius=socket_af / 2.0, side_count=6,
-                           major_radius=False)   # across-flats = socket_af
-        extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)
+        if cut_drive:                            # blind hex socket from the head top face
+            with BuildSketch(Plane.XY.offset(floor_z)):
+                RegularPolygon(radius=socket_af / 2.0, side_count=6,
+                               major_radius=False)   # across-flats = socket_af
+            extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)
     part = bp.part
     if part.volume <= 0:                         # net guard (not is_valid — sewn-shell gotcha)
         raise ValueError("shoulder_screw: produced an empty solid")

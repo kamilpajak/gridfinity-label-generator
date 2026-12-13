@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from build123d import Box, Pos
 
@@ -100,3 +102,40 @@ def test_set_screw_guards():
         set_screw(**{**CONE, "socket_depth": 24.95})         # core below the minimum thickness
     with pytest.raises(ValueError):
         set_screw(**{**CONE, "tip_chamfer": 1.0})            # tip_chamfer is flat-only
+
+
+def _top_face(part):
+    from build123d import Axis
+
+    return part.faces().sort_by(Axis.Z)[-1]
+
+
+@pytest.mark.parametrize("cfg", [FLAT, CONE, DOG, CUP], ids=["flat", "cone", "dog", "cup"])
+def test_uncut_set_screw_keeps_the_socket_prism(cfg):
+    cut, uncut = set_screw(**cfg), set_screw(**cfg, cut_drive=False)
+    prism = math.sqrt(3.0) / 2.0 * cfg["socket_af"] ** 2 * cfg["socket_depth"]
+    assert uncut.volume == pytest.approx(cut.volume + prism)
+
+
+@pytest.mark.parametrize("cfg", [FLAT, CUP], ids=["flat", "cup"])
+def test_uncut_socket_end_is_one_full_disc(cfg):
+    top = _top_face(set_screw(**cfg, cut_drive=False))
+    assert len(top.inner_wires()) == 0
+    assert top.area == pytest.approx(math.pi * (cfg["d"] / 2.0) ** 2)
+
+
+def test_set_screw_cut_drive_defaults_to_cutting_the_socket():
+    assert set_screw(**FLAT).volume == set_screw(**FLAT, cut_drive=True).volume
+    assert len(_top_face(set_screw(**FLAT)).inner_wires()) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {**FLAT, "d": 0.0}, {**FLAT, "point": "ball"}, {**FLAT, "socket_af": 11.0},
+    {**CONE, "point_d": 12.0}, {**CONE, "point_h": None}, {**CONE, "socket_depth": 24.95},
+    {**CONE, "tip_chamfer": 1.0},
+])
+def test_uncut_set_screw_rejects_what_the_cut_build_rejects(bad):
+    with pytest.raises(ValueError):
+        set_screw(**bad)
+    with pytest.raises(ValueError):
+        set_screw(**bad, cut_drive=False)

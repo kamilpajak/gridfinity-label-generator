@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from build123d import Box, Pos
 
@@ -189,3 +191,49 @@ def test_wall_guard_uses_the_tapered_head_radius_at_the_socket_floor():
     # The SAME socket on a cylindrical head of the same dk (constant radius dk/2=10) still builds —
     # the guard must be head-shape-aware, not over-rejecting the untapered head.
     assert socket_screw(**{**CSK, "head": "cylindrical", "socket_af": 15.0}).volume > 0
+
+
+def _top_face(part):
+    from build123d import Axis
+
+    return part.faces().sort_by(Axis.Z)[-1]
+
+
+@pytest.mark.parametrize("cfg", [HEX, CSK], ids=["cylindrical", "countersunk"])
+def test_uncut_hex_screw_keeps_the_socket_prism(cfg):
+    cut, uncut = socket_screw(**cfg), socket_screw(**cfg, cut_drive=False)
+    prism = math.sqrt(3.0) / 2.0 * cfg["socket_af"] ** 2 * cfg["socket_depth"]
+    assert uncut.volume == pytest.approx(cut.volume + prism)
+
+
+@pytest.mark.parametrize("cfg", [HEX, LOB, CSK, BTN],
+                         ids=["hex", "lobular", "countersunk", "button"])
+def test_uncut_screw_is_solid_where_the_socket_was(cfg):
+    cut, uncut = socket_screw(**cfg), socket_screw(**cfg, cut_drive=False)
+    assert uncut.volume > cut.volume
+    assert _solid_at(uncut, 0.0, 0.0, cfg["k"] - 0.4, probe=0.3)
+    assert not _solid_at(cut, 0.0, 0.0, cfg["k"] - 0.4, probe=0.3)
+
+
+@pytest.mark.parametrize("cfg", [HEX, LOB, CSK], ids=["hex", "lobular", "countersunk"])
+def test_uncut_flat_head_top_is_one_full_disc(cfg):
+    top = _top_face(socket_screw(**cfg, cut_drive=False))
+    assert len(top.inner_wires()) == 0
+    assert top.area == pytest.approx(math.pi * (cfg["dk"] / 2.0) ** 2)
+
+
+def test_cut_drive_defaults_to_cutting_the_socket():
+    assert socket_screw(**HEX).volume == socket_screw(**HEX, cut_drive=True).volume
+    assert len(_top_face(socket_screw(**HEX)).inner_wires()) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {**HEX, "dk": 0.0}, {**HEX, "drive": "torx"}, {**HEX, "d_shank": HEX["dk"]},
+    {**HEX, "socket_depth": HEX["k"]}, {**HEX, "socket_af": 16.0}, {**LOB, "socket_af": 18.0},
+    {**CSK, "socket_af": 15.0}, {**BTN, "socket_af": 15.0}, {**CSK, "head": "flat"},
+])
+def test_uncut_build_rejects_what_the_cut_build_rejects(bad):
+    with pytest.raises(ValueError):
+        socket_screw(**bad)
+    with pytest.raises(ValueError):
+        socket_screw(**bad, cut_drive=False)

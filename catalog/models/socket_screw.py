@@ -43,13 +43,16 @@ assert _LOBE_OFFSET_FRAC > 2.0 * _LOBE_R_FRAC, "lobular lobes must stay distinct
 
 def socket_screw(dk: float, k: float, length: float, d_shank: float, drive: str,
                  socket_af: float, socket_depth: float, tip_chamfer: float | None = None,
-                 head: str = "cylindrical"):
+                 head: str = "cylindrical", cut_drive: bool = True):
     """Socket-head cap screw: head of diameter ``dk`` and height ``k`` with a blind drive socket
     of nominal across-size ``socket_af`` and depth ``socket_depth`` cut into its top face, over a
     smooth shank of diameter ``d_shank`` and ``length`` (optional lead ``tip_chamfer`` at the free
     end). ``drive`` is ``"hex"`` (hexagonal prism) or ``"lobular"`` (representative rounded
     6-lobe Torx). ``head`` is ``"cylindrical"`` (default), ``"countersunk"`` (cone), or
     ``"button"`` (spherical dome). No through bore, no drawn thread.
+
+    ``cut_drive=False`` returns the same screw with the socket left uncut, after the same
+    validation.
     """
     for name, val in (("dk", dk), ("k", k), ("length", length), ("d_shank", d_shank),
                       ("socket_af", socket_af), ("socket_depth", socket_depth)):
@@ -111,15 +114,16 @@ def socket_screw(dk: float, k: float, length: float, d_shank: float, drive: str,
             with Locations((0.0, 0.0, -big / 2.0)):
                 Box(big, big, big, mode=Mode.SUBTRACT)                 # keep only z >= 0
         add(shank)                                                     # shares the z=0 face -> fuses
-        with BuildSketch(Plane.XY.offset(floor_z)):                # socket cross-section at floor
-            if drive == "hex":
-                RegularPolygon(radius=socket_af / 2.0, side_count=6,
-                               major_radius=False)                 # across-flats = socket_af
-            else:
-                Circle(radius=_CORE_R_FRAC * socket_af)            # connecting core disc
-                with PolarLocations(_LOBE_OFFSET_FRAC * socket_af, 6):
-                    Circle(radius=_LOBE_R_FRAC * socket_af)        # six rounded lobes, unioned
-        extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)   # blind socket from top
+        if cut_drive:
+            with BuildSketch(Plane.XY.offset(floor_z)):            # socket cross-section at floor
+                if drive == "hex":
+                    RegularPolygon(radius=socket_af / 2.0, side_count=6,
+                                   major_radius=False)             # across-flats = socket_af
+                else:
+                    Circle(radius=_CORE_R_FRAC * socket_af)        # connecting core disc
+                    with PolarLocations(_LOBE_OFFSET_FRAC * socket_af, 6):
+                        Circle(radius=_LOBE_R_FRAC * socket_af)    # six rounded lobes, unioned
+            extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)   # blind socket
     part = bp.part
     if part.volume <= 0:                                 # net guard (not is_valid — sewn-shell)
         raise ValueError("socket_screw: produced an empty solid")

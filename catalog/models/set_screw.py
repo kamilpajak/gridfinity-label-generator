@@ -27,13 +27,16 @@ _RECESS_EPS = 0.05               # socket cutter overshoot above the top face fo
 
 def set_screw(d: float, length: float, socket_af: float, socket_depth: float, point: str,
               point_h: float | None = None, point_d: float | None = None,
-              tip_chamfer: float | None = None):
+              tip_chamfer: float | None = None, cut_drive: bool = True):
     """Headless hex-socket set screw: cylinder of diameter ``d`` and ``length`` with a blind hex
     socket (across-flats ``socket_af``, depth ``socket_depth``) in the top face and a ``point`` at
     the bottom. ``point``: "flat" (optional 45-degree ``tip_chamfer`` edge break), "cone" (tapers
     to a flat tip of diameter ``point_d`` over axial ``point_h``), "dog" (a cylindrical pilot of
     diameter ``point_d`` and length ``point_h``), or "cup" (a conical recess of mouth diameter
     ``point_d`` and depth ``point_h``, leaving an annular rim). No drawn thread.
+
+    ``cut_drive=False`` returns the same screw with the socket left uncut, after the same
+    validation.
     """
     for name, val in (("d", d), ("length", length), ("socket_af", socket_af),
                       ("socket_depth", socket_depth)):
@@ -89,9 +92,10 @@ def set_screw(d: float, length: float, socket_af: float, socket_depth: float, po
         with BuildSketch(Plane.XZ):
             Polygon(*profile, align=None)                    # explicit coords -> no auto-centring
         revolve(axis=Axis.Z, revolution_arc=360)             # body + point, one solid
-        with BuildSketch(Plane.XY.offset(length - socket_depth)):   # hex socket at its floor
-            RegularPolygon(radius=socket_af / 2.0, side_count=6, major_radius=False)
-        extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)   # blind socket from top
+        if cut_drive:
+            with BuildSketch(Plane.XY.offset(length - socket_depth)):   # hex socket at its floor
+                RegularPolygon(radius=socket_af / 2.0, side_count=6, major_radius=False)
+            extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)   # blind socket
     part = bp.part
     if part.volume <= 0:                                     # net guard (not is_valid — sewn-shell)
         raise ValueError("set_screw: produced an empty solid")

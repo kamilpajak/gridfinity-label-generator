@@ -399,8 +399,11 @@ def test_render_without_views_matches_the_committed_drawing_byte_for_byte(tmp_pa
     assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
 
 
-# Committed base drawings in simplified views: one slot head and one cross-recess head.
-_SIMPLIFIED_IDS = ("din84", "iso7046")
+# One base drawing per simplified family and drive. iso4762 and iso14579 have socket depth k/2,
+# where a pocket floor drawn at socket_depth instead of k - socket_depth looks the same; din7984
+# (cylindrical head) and iso7380 (button head) do not.
+_SIMPLIFIED_IDS = ("din84", "iso7046", "iso4762", "iso14579", "din7984", "iso7380", "din916",
+                   "iso7379")
 
 
 @pytest.mark.parametrize("sid", _SIMPLIFIED_IDS)

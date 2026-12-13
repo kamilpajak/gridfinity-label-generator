@@ -15,7 +15,8 @@ The app and `pnpm build` do NOT run this — outputs are committed files.
    `THREADED_FAMILIES` or `UNTHREADED_FAMILIES`).
 3. Generate + QA (all commands run in the pinned container via `./catalog/run`):
    - `./catalog/run pytest catalog/tests -v`
-   - `./catalog/run python -m catalog.build_catalog`
+   - `./catalog/run python -m catalog.build_catalog` (prints a report and exits 1 when
+     any entry failed, so a script or CI step stops on it)
    - `./catalog/run python catalog/qa/coverage.py`
    - Compare each drawing with the legacy raster at `/dev/asset-compare` (`pnpm dev`, on the host)
 4. Sync the served drawings: `./catalog/run python -m catalog.integrate`. It only copies
@@ -43,7 +44,8 @@ app will offer. The flag comes from the entry's family in `catalog/models/_regis
 - An unthreaded family is ready.
 - A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
   family there only when both of its views follow ISO 6410-3 Table 1. The set is empty
-  today: the slotted screws follow Table 1 in the head view only.
+  today: the slotted screws are drawn in simplified views, but no family draws thread
+  lines yet and the print test that closes roadmap batch A (step A3) has not run.
 - An alias entry takes `ready` from its base drawing.
 
 `build_catalog` writes the flag, so rebuild the catalog after changing either set. Also add
@@ -86,16 +88,19 @@ full-size sheet: the width here is a printer setting being tuned, and tying the
 rhythm to it collapsed 69 of 125 axes into a solid line when the pen went from
 0.2 to 0.3mm.
 
-**The axial view of `slotted_screw` draws the drive as the ISO 6410-3:2021 Table 1
-symbol**, not as the cut geometry: one thick 45 degree line for a slot, a small x
-for a cross recess sized by `drive_m`. The registry entry in `AXIAL_VIEWS`
-(`catalog/models/_registry.py`) selects the uncut part plus the symbol, and that view
-drops its hidden edges (`front_hidden=False`): Table 1 draws none, and the dashed
-shank circle printed as an open arc that reads like the thread symbol. The uncut
-countersunk head reaches dk/2 only when uncut: the cut outline stopped short of it
-(x = -8.913 instead of -9.0), so the DIN 963 view box grows by about 0.09mm per side.
-Line weight and chord tolerance scale with the drawing size, so the DIN 963 line
-weights change by under 0.3% and one side-view hidden segment is re-simplified.
+**`slotted_screw` is drawn in simplified views (ISO 6410-3:2021 Table 1).** A family
+listed in `SIMPLIFIED_VIEWS` (`catalog/models/_registry.py`) hands the renderer a
+`SimplifiedViews` object (`catalog/views.py`): the part for each view (for the slotted
+screws, the screw with its recess uncut and without chamfers or screw-end shape), a drive
+mark for the head view and straight side-view symbols. Both views then drop their hidden
+edges, and both cameras aim at the axis origin, so the side frame is exactly
+`u = -z, v = x`. Families not in the dict are projected as they are, with hidden lines.
+
+The head view draws the drive mark as a filled black shape with no outline on its own
+`Solid` layer, sized for print as decided in
+`docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`, and its centre lines only as
+four stubs outside the head circle. Departures from Table 1 are listed in
+`catalog/ISO6410-DEVIATIONS.md`.
 
 For scale: the legacy rasters this catalog replaces measured a median of 1.14
 printed dots, with 72 of 181 under a single dot. A uniform 2 dots was tried and
@@ -146,7 +151,8 @@ affected drawings do not change at all without them. The fill-in that remains
 comes from genuinely thin geometry — a washer or retaining ring seen edge-on is
 a few dots thick, so it prints solid. Dropping the centerlines was also tried
 and rejected: they are what makes the drawing read as an engineering drawing
-rather than an icon.
+rather than an icon. The simplified views above draw no hidden lines for another
+reason: ISO 6410-3 draws none.
 
 **Toothed lock washers — all real DIN forms generated.** Three generators cover
 the family: `toothed_lock_washer` (external teeth on the outer edge — DIN 6797 A

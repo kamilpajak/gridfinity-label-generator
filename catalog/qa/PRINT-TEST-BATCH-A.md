@@ -86,10 +86,11 @@ same line can print one dot row thicker or thinner in one copy than in the other
 | 4    | 2.5 dots (the outline pen)             |
 
 Thread lines are two lines inside the shank outline, parallel to the axis, along the
-threaded length only (on iso7379 not on the plain shoulder). Each sits 4 printed dots in from
+threaded length only (on iso7379 not on the plain shoulder). Each sits 4.5 printed dots in from
 the outline, centre to centre (`THREAD_MIN_INSET_DOTS` in `catalog/render.py`; 3.97 on din916,
-capped to clear the socket pocket), so about 1.5 to 2 dots of white remain between each
-thread line and the outline.
+capped to clear the socket pocket), so about 2 to 2.5 dots of white remain between each
+thread line and the outline. The half dot keeps a thread line off the outline's dot phase, so
+a thin pen cannot print as thick as the outline merely because of where the drawing lands.
 
 The 2.5-dot pen is the outline pen (`VISIBLE_DOTS`). ISO 6410-1 (clause 3.2.1) draws the
 thread root line thin against a thick outline, so 2.5 is on the strip as the upper reference,

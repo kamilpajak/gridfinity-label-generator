@@ -59,11 +59,11 @@ CENTERLINE_COLOR = (0, 0, 0)
 SOLID_COLOR = (0, 0, 0)
 THREAD_COLOR = (0, 0, 0)
 
-# 0.15 d is a proportion read off the ISO 6410-3 Table 1 figures, not a stated rule. On all 19
-# batch A drawings the 4-dot floor (centre to centre) or a set screw's 3.97-dot cap decides;
-# 0.15 d alone leaves under one dot of white on the socket and shoulder screws.
+# 0.15 d is a proportion read off the ISO 6410-3 Table 1 figures; on all 19 batch A drawings the
+# floor (centre to centre) or a set screw's 3.97-dot cap decides. A whole-dot floor of 4.0 put the
+# line on the outline's dot phase: at some positions a 1.5-dot line printed as thick as the outline.
 THREAD_INSET_RATIO = 0.15
-THREAD_MIN_INSET_DOTS = 4.0
+THREAD_MIN_INSET_DOTS = 4.5
 
 _CENTER_EXT_FRAC = 0.08  # overhang past the outline, as a fraction of view size
 _CENTER_MIN_EXT_MM = 1.5  # floor so small drawings still get a visible overhang

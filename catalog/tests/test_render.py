@@ -691,6 +691,7 @@ def test_thread_inset_keeps_its_dot_floor_on_a_slim_screw(tmp_path: Path):
     run = _shank_run(SLIM)
     svg = _simplified_svg(tmp_path, SLIM, thread_dots=1.5, side_threads=(run,))
     floor = THREAD_MIN_INSET_DOTS * _dot_mm(svg)
+    assert THREAD_MIN_INSET_DOTS == 4.5
     assert THREAD_INSET_RATIO * SLIM["d_shank"] < floor
 
     assert _lines_match(_thread_lines(svg), _expected_thread_lines(SLIM, run, floor))

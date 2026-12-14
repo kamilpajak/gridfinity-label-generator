@@ -71,7 +71,7 @@ The Python step (container) writes SVGs and an `index.json` to `catalog/out/prin
 Strips (each a separate PNG, each group introduced by solid bars as in the pen-weight strip):
 
 1. **Strip A — the drawings as they would ship.** All 19 batch A base drawings without thread lines, grouped by family (bars: 1 slotted, 2 socket, 3 set, 4 shoulder), in a fixed documented order.
-2. **Strip B — thread lines.** Five drawings: iso7045 (smallest head), iso4762, din7984, din916, iso7379; each without thread and with thread at 1.5, 2.0 and 2.5 dots. Group = one pen (bars: 1 none, 2 = 1.5, 3 = 2.0, 4 = 2.5).
+2. **Strip B — thread lines.** Five drawings: iso7045, iso4762, din7984, din916, iso7379; each without thread and with thread at 1.5, 2.0 and 2.5 dots. Group = one pen (bars: 1 none, 2 = 1.5, 3 = 2.0, 4 = 2.5).
 3. **Strip C — the four head-view marks at the smallest head.** Slot band, cross ×, hollow hexagon, six-lobe mark, each on a head circle of 27.1 printed dots with the head-view centre stubs, drawn through `catalog/drive_marks.py` at the real dot size (not a separate implementation), plus the same four at 38 dots.
 
 - The Python step prints a JSON summary (files, groups, order). `index.json` lists every cell with its drawing id and variant, so the tape can be read back without this conversation.

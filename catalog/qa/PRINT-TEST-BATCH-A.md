@@ -133,6 +133,11 @@ is the reference: it shows the same drawings without thread lines.
 its shape alone, not by its place in the row. A mark that is confused with another fails;
 name the pair. Group 2 shows whether a failure goes away on a larger head.
 
+On the default label the hexagon marks print on heads of 27.1 to 37.6 dots and the six-lobe
+marks on 27.1 to 29.6 dots. Slot heads print at 41.2 to 48.4 dots and cross heads at 44.4 to
+47.1, so both groups are smaller than any real slot or cross head; strip A shows those at
+their real size. When you report a confused pair, name the sizes.
+
 ## What to send back
 
 One line per strip, for example:
@@ -151,5 +156,8 @@ B: none qualifies
 C: hexagon and six-lobe confused at 27.1, distinct at 38
 ```
 
-Switching thread lines on and marking families ready (`READY_THREADED_FAMILIES` in
-`catalog/models/_registry.py`) is a follow-up change that starts from these three lines.
+Switching thread lines on (a thread pen passed by `build_catalog`) is a follow-up change that
+starts from these three lines. Marking families ready (`READY_THREADED_FAMILIES` in
+`catalog/models/_registry.py`) also waits for the roadmap decision on the meaning of "follows
+ISO 6410-3" (row 10 of `catalog/ISO6410-DEVIATIONS.md`); these results inform it but do not
+make it.

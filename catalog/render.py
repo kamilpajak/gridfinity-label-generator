@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from build123d import ExportSVG, Face, LineType, Location, Polyline, Unit, Wire
 
-from catalog.drive_marks import mark_polygons
+from catalog.drive_marks import mark_outlines, mark_polygons
 from catalog.views import SimplifiedViews
 
 # --- Line style, in printed dots ---
@@ -95,6 +95,9 @@ _SEGMENTS = 72  # per-edge discretization before simplification
 # 130mm bolt: about 1/12 of a printer dot once the drawing is fitted to the label,
 # and still invisible at the magnification the contact sheet uses.
 _CHORD_TOLERANCE_FRAC = 1 / 2000
+
+_HEAD_D_REL_TOLERANCE = 1e-3
+_HEAD_D_MIN_TOLERANCE_MM = 0.01
 
 
 def dots_to_drawing_mm(dots: float, visible_weight_mm: float) -> float:
@@ -314,14 +317,27 @@ def _filled(polygons):
     return [Face(Wire.make_polygon([(x, y, 0) for x, y in pts], close=True)) for pts in polygons]
 
 
+def _stroked(outlines):
+    return [Polyline(*[(x, y, 0) for x, y in pts], close=True) for pts in outlines]
+
+
+def _check_mark_fits_head(mark, head_bbox) -> None:
+    width = head_bbox[2] - head_bbox[0]
+    tolerance = max(_HEAD_D_REL_TOLERANCE * mark.head_d, _HEAD_D_MIN_TOLERANCE_MM)
+    if abs(width - mark.head_d) > tolerance:
+        raise ValueError(
+            f"drive mark head_d {mark.head_d} does not match the drawn head view width {width:.4f}")
+
+
 def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
                      views: SimplifiedViews | None = None) -> None:
     """Project `part` into a front and a side view and write them as one SVG.
 
     With `views` the drawing follows ISO 6410-3 (simplified representation): each view
-    projects its own part without hidden edges, the head view carries the drive mark as a
-    filled shape on the `Solid` layer and centre-line stubs outside its outline, and the
-    side view adds `views.side_symbols`. Without `views` the projection is unchanged.
+    projects its own part without hidden edges, the head view carries the drive mark (a filled
+    shape on the `Solid` layer or an outline on `Visible`, sized for a head of the drawn width)
+    and centre-line stubs outside its outline, and the side view adds `views.side_symbols`.
+    Without `views` the projection is unchanged.
     """
     # Aimed at the axis origin the side frame is exactly u = -z, v = x. build123d 0.11.1 aims at
     # the part's centre by default and tilts the view: a 36 mm cheese-head screw projected 36.11.
@@ -338,6 +354,9 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
         h_front, h_side = [], []
 
     front_bbox = _edges_bbox(v_front + h_front)
+    mark = views.front_mark if views is not None else None
+    if mark is not None:
+        _check_mark_fits_head(mark, front_bbox)
     side_bbox0 = _edges_bbox(v_side + h_side)
     # Place the side view to the right of the front view with a fixed gap.
     dx = (front_bbox[2] + gap_mm) - side_bbox0[0]
@@ -395,13 +414,15 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     side_symbols = [] if views is None else [
         Polyline((a[0] + dx, a[1], 0), (b[0] + dx, b[1], 0)) for a, b in views.side_symbols
     ]
-    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance) + side_symbols,
+    dot = dots_to_drawing_mm(1.0, visible_weight)
+    outlines = _stroked(mark_outlines(mark, dot)) if mark is not None else []
+    polygons = mark_polygons(mark, dot) if mark is not None else ()
+    exporter.add_shape(_to_polylines(v_front + v_side, chord_tolerance) + side_symbols + outlines,
                        layer="Visible")
     if views is None:
         exporter.add_shape(_to_polylines(h_front + h_side, chord_tolerance), layer="Hidden")
     exporter.add_shape(centerlines, layer="Center")
-    if views is not None and views.front_mark is not None:
-        dot = dots_to_drawing_mm(1.0, visible_weight)
+    if polygons:
         exporter.add_layer("Solid", fill_color=SOLID_COLOR, line_color=None)
-        exporter.add_shape(_filled(mark_polygons(views.front_mark, dot)), layer="Solid")
+        exporter.add_shape(_filled(polygons), layer="Solid")
     exporter.write(out_path)

@@ -380,9 +380,9 @@ def _layer_ids(svg_text: str) -> set[str]:
             if g.tag.rsplit("}", 1)[-1] == "g" and g.get("id")}
 
 
-# Committed base drawings of three families without simplified views: a nut, a socket
-# screw with hidden lines and a washer.
-_UNCHANGED_IDS = ("iso4032", "iso4762", "din125")
+# Committed base drawings of three families without simplified views: a nut, a bolt with
+# hidden lines and a washer.
+_UNCHANGED_IDS = ("iso4032", "din186", "din125")
 
 
 @pytest.mark.parametrize("sid", _UNCHANGED_IDS)
@@ -399,8 +399,11 @@ def test_render_without_views_matches_the_committed_drawing_byte_for_byte(tmp_pa
     assert out.read_bytes() == Path(f"catalog/out/{sid}.svg").read_bytes()
 
 
-# Committed base drawings in simplified views: one slot head and one cross-recess head.
-_SIMPLIFIED_IDS = ("din84", "iso7046")
+# One base drawing per simplified family and drive. iso4762 has socket depth k/2, where a pocket
+# floor drawn at socket_depth instead of k - socket_depth looks the same; iso14579, din7984 and
+# iso7380 (button head) do not.
+_SIMPLIFIED_IDS = ("din84", "iso7046", "iso4762", "iso14579", "din7984", "iso7380", "din916",
+                   "iso7379")
 
 
 @pytest.mark.parametrize("sid", _SIMPLIFIED_IDS)
@@ -551,3 +554,64 @@ def test_simplified_head_outline_is_one_closed_circle(tmp_path: Path, shape):
         and all(abs(math.hypot(x, y) - radius) < _RADIUS_TOLERANCE for x, y in pts)
     ]
     assert len(closed_circles) == 1
+
+
+def _image_points(svg_text: str, points):
+    """Drawing points as the SVG image shows them, through the outer group's transform."""
+    import xml.etree.ElementTree as ET
+
+    outer = next(g for g in ET.fromstring(svg_text) if g.tag.rsplit("}", 1)[-1] == "g")
+    assert outer.get("transform") == "scale(1,-1)"
+    return [(x, -y) for x, y in points]
+
+
+def _closed(path):
+    assert math.dist(path[0], path[-1]) < _END_TOLERANCE
+    return path[:-1]
+
+
+def _mark_svg(tmp_path: Path, kind: str, head_d: float | None = None) -> str:
+    from catalog.drive_marks import DriveMark
+
+    mark = DriveMark(kind, CHEESE["dk"] if head_d is None else head_d)
+    return _simplified_svg(tmp_path, CHEESE, name=kind, front_mark=mark)
+
+
+def test_hex_socket_is_one_closed_hexagon_on_visible_with_no_solid_group(tmp_path: Path):
+    from catalog.drive_marks import DriveMark, mark_outlines
+
+    svg = _mark_svg(tmp_path, "hex_socket")
+    (expected,) = mark_outlines(DriveMark("hex_socket", CHEESE["dk"]), _dot_mm(svg))
+
+    hexagons = [_closed(p) for p in _polylines(_layer(svg, "Visible"))
+                if len(p) == 7 and all(any(math.dist(q, e) < 2e-3 for e in expected) for q in p)]
+    assert len(hexagons) == 1
+    assert "Solid" not in _layer_ids(svg)
+
+
+def test_hex_socket_shows_a_corner_up_in_the_image(tmp_path: Path):
+    svg = _mark_svg(tmp_path, "hex_socket")
+    (hexagon,) = [p for p in _polylines(_layer(svg, "Visible")) if len(p) == 7]
+
+    top = min(_image_points(svg, hexagon), key=lambda p: p[1])
+    assert top == pytest.approx((0.0, -0.31 * CHEESE["dk"]), abs=2e-3)
+
+
+def test_hexalobular_is_a_filled_solid_path_with_a_lobe_up_in_the_image(tmp_path: Path):
+    from catalog.drive_marks import DriveMark, mark_polygons
+
+    svg = _mark_svg(tmp_path, "hexalobular")
+    (expected,) = mark_polygons(DriveMark("hexalobular", CHEESE["dk"]), _dot_mm(svg))
+
+    (path,) = _solid_paths(svg)
+    path = _closed(path)
+    assert len(path) == len(expected)
+    assert all(any(math.dist(p, q) < 2e-3 for q in expected) for p in path)
+    top = min(_image_points(svg, path), key=lambda p: p[1])
+    assert top == pytest.approx((0.0, -0.35 * CHEESE["dk"]), abs=2e-3)
+
+
+@pytest.mark.parametrize("head_d", [CHEESE["dk"] * 1.1, CHEESE["dk"] * 0.9], ids=["big", "small"])
+def test_a_mark_for_another_head_diameter_is_refused(tmp_path: Path, head_d):
+    with pytest.raises(ValueError, match="head_d"):
+        _mark_svg(tmp_path, "slot", head_d=head_d)

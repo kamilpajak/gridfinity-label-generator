@@ -21,8 +21,8 @@ from catalog.models.cross_hole_nut import cross_hole_nut
 from catalog.models.tslot_nut import tslot_nut
 from catalog.models.retaining_ring import retaining_ring
 from catalog.models.hex_bolt import hex_bolt
-from catalog.models.socket_screw import socket_screw
-from catalog.models.set_screw import set_screw
+from catalog.models.socket_screw import socket_screw, socket_screw_views
+from catalog.models.set_screw import set_screw, set_screw_views
 from catalog.models.slotted_screw import slotted_screw, slotted_screw_views
 from catalog.models.stud import stud
 from catalog.models.carriage_bolt import carriage_bolt
@@ -33,7 +33,7 @@ from catalog.models.wing_screw import wing_screw
 from catalog.models.eye_bolt import eye_bolt
 from catalog.models.t_head_bolt import t_head_bolt
 from catalog.models.nib_bolt import nib_bolt
-from catalog.models.shoulder_screw import shoulder_screw
+from catalog.models.shoulder_screw import shoulder_screw, shoulder_screw_views
 from catalog.models.square_head_bolt import square_head_bolt
 from catalog.models.turnbuckle_nut import turnbuckle_nut
 from catalog.models.knurled_screw_high import knurled_screw_high
@@ -160,7 +160,12 @@ def is_ready(family: str) -> bool:
     )
 
 
-SIMPLIFIED_VIEWS = {"slotted_screw": slotted_screw_views}
+SIMPLIFIED_VIEWS = {
+    "slotted_screw": slotted_screw_views,
+    "socket_screw": socket_screw_views,
+    "set_screw": set_screw_views,
+    "shoulder_screw": shoulder_screw_views,
+}
 
 
 def simplified_views(family: str, shape: dict) -> SimplifiedViews | None:

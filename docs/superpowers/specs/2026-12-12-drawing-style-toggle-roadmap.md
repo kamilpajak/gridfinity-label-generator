@@ -86,12 +86,12 @@ Batches are vertical (one family group, all rules at once, one print test), so a
 drawing is regenerated once instead of three times. A batch must cover BOTH views: the
 #208 slotted screws are not ready until their side view is simplified too.
 
-| Batch        | Scope                        | Changes                                                                                        | Gate                                                                                                                                           |
-| ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| A            | driven screws, 19 drawings   | no tip chamfer; drive symbols (hex-socket star, slot, cross; side-view rule); hidden lines off | print test: do three short cross lines fit a 12.6-dot head?                                                                                    |
-| B            | screws without a drive, 18   | no chamfer edges; hidden lines off                                                             | visual review                                                                                                                                  |
-| C            | nuts, up to 41               | no chamfer edges; hidden lines off; 3/4 thread arc where it fits                               | **print test first** (arc at 1.5 / 2.0 / 2.5 dots on iso4032, din985, din6923, din980, din315); only about 24 of 37 nuts have room for the arc |
-| D (optional) | screw thread lines, up to 37 | thin thread lines in the side view                                                             | print test first; may be recorded as a deviation instead                                                                                       |
+| Batch        | Scope                        | Changes                                                                                                        | Gate                                                                                                                                           |
+| ------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| A            | driven screws, 19 drawings   | no tip chamfer; drive marks per `docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`; hidden lines off | print test: the four head-view marks at the smallest head (27.1 dots)                                                                          |
+| B            | screws without a drive, 18   | no chamfer edges; hidden lines off                                                                             | visual review                                                                                                                                  |
+| C            | nuts, up to 41               | no chamfer edges; hidden lines off; 3/4 thread arc where it fits                                               | **print test first** (arc at 1.5 / 2.0 / 2.5 dots on iso4032, din985, din6923, din980, din315); only about 24 of 37 nuts have room for the arc |
+| D (optional) | screw thread lines, up to 37 | thin thread lines in the side view                                                                             | print test first; may be recorded as a deviation instead                                                                                       |
 
 Batch A runs as three PRs: A1 slotted and cross-recess screws, A2 socket, set and shoulder
 screws, A3 thread lines on the driven screws plus the batch A print test. A3 takes the
@@ -106,7 +106,8 @@ Supporting work, inside the first batch that needs it:
 - A side-view hidden-line switch in the renderer (today only the front view has one).
 - A distinguishability test: no two base drawings of one family have an identical
   Visible layer. Without it DIN 913 and DIN 916 set screws collapse into one drawing
-  once the chamfer and hidden lines go. Set screws keep their side-view hidden lines.
+  once the chamfer and hidden lines go. Set screws draw their points instead of hidden
+  lines (`catalog/ISO6410-DEVIATIONS.md`, row 15).
 - `catalog/README.md:167-171` (hidden layer kept on purpose) is rewritten in the PR
   that removes hidden lines.
 

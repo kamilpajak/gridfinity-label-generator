@@ -1,4 +1,5 @@
 """What a family hands the renderer to draw its two views in ISO 6410-3 simplified form."""
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from catalog.drive_marks import DriveMark
@@ -13,6 +14,16 @@ def side_point(z: float, x: float) -> Point:
 
 def side_segment(z1: float, x1: float, z2: float, x2: float) -> tuple[Point, Point]:
     return side_point(z1, x1), side_point(z2, x2)
+
+
+def socket_pocket(half_width: float, z_floor: float,
+                  surface_z: Callable[[float], float]) -> tuple[tuple[Point, Point], ...]:
+    """A drive socket in the side view: two flanks at ``x = +-half_width`` from the floor up to
+    the head surface ``surface_z(half_width)``, and the floor line between them."""
+    z_top = surface_z(half_width)
+    return (side_segment(z_floor, half_width, z_top, half_width),
+            side_segment(z_floor, -half_width, z_top, -half_width),
+            side_segment(z_floor, -half_width, z_floor, half_width))
 
 
 @dataclass(frozen=True)

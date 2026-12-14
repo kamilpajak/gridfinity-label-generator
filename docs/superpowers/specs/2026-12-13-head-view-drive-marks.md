@@ -9,8 +9,8 @@ The people who use the label app look at the drive first: they need to tell a sl
 cross recess, a hexagon socket and a hexalobular (Torx) socket apart at a glance on a
 12 mm label. Table 1 draws a hexagon socket as a three-line star, which reads as Torx, and
 it has no symbol for a hexalobular socket at all. So in the head view only, legibility
-on the label wins over Table 1. Everything else (no hidden lines, no chamfers, no
-screw-end shape, the side-view symbols) still follows Table 1.
+on the label wins over Table 1. Other departures from Table 1 are listed in
+`catalog/ISO6410-DEVIATIONS.md`.
 
 The marks were checked on screen only, at ×6 enlargement and as 1-bit rasters in the
 162 × 142 dot image slot. The mixed set has not been printed. A physical print test

@@ -14,14 +14,17 @@ ISO 7379 designates the screw by its SHOULDER diameter, so d_shoulder > d_thread
 socket (a subtracted hexagonal prism, the socket_screw idiom). Envelope-only per the
 epic's fine-feature rule: no drawn thread, no head knurl, and the small thread undercut /
 shoulder chamfers are omitted. Head, shoulder and thread envelope fuse by face contact at
-their two seams, guarded by net volume>0 + single-solid.
+their two seams, guarded by net volume>0 + single-solid. The catalog draws both views in
+ISO 6410-3 simplified form (``shoulder_screw_views``).
 """
 from build123d import (
     BuildPart, BuildSketch, Polygon, RegularPolygon, Plane, Axis, Mode,
     Pos, add, extrude, revolve,
 )
 
+from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
+from catalog.views import SimplifiedViews, socket_pocket
 
 _MIN_WALL_MM = 0.1               # local min wall (not imported — keep the screw_common-only dep)
 _RECESS_EPS = 0.05               # cutter pokes this far above the top face for a clean rim cut
@@ -30,13 +33,17 @@ _SQRT3 = 3.0 ** 0.5
 
 def shoulder_screw(dk: float, k: float, d_shoulder: float, shoulder_len: float,
                    d_thread: float, thread_len: float, socket_af: float,
-                   socket_depth: float, tip_chamfer: float | None = None):
+                   socket_depth: float, tip_chamfer: float | None = None,
+                   cut_drive: bool = True):
     """ISO 7379 shoulder screw: cylindrical head of diameter ``dk`` and height ``k`` with a
     blind hex socket (across-flats ``socket_af``, depth ``socket_depth``) in its top face
     (z in [0, k]); a ground shoulder cylinder ``d_shoulder`` x ``shoulder_len``
     (z in [-shoulder_len, 0]); and a reduced smooth thread envelope ``d_thread`` x
     ``thread_len`` below it (optional 45-degree lead ``tip_chamfer`` at the free end).
     No drawn thread, no bore.
+
+    ``cut_drive=False`` returns the same screw with the socket left uncut, after the same
+    validation.
     """
     for name, val in (("dk", dk), ("k", k), ("d_shoulder", d_shoulder),
                       ("shoulder_len", shoulder_len), ("d_thread", d_thread),
@@ -77,14 +84,27 @@ def shoulder_screw(dk: float, k: float, d_shoulder: float, shoulder_len: float,
         # Thread envelope: the shared shank dropped so its top face sits on the shoulder end
         # (z = -shoulder_len) — face contact -> fuses on add.
         add(Pos(0.0, 0.0, -shoulder_len) * thread)
-        # Blind hex drive socket cut from the head top face (socket_screw hex idiom).
-        with BuildSketch(Plane.XY.offset(floor_z)):
-            RegularPolygon(radius=socket_af / 2.0, side_count=6,
-                           major_radius=False)   # across-flats = socket_af
-        extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)
+        if cut_drive:                            # blind hex socket from the head top face
+            with BuildSketch(Plane.XY.offset(floor_z)):
+                RegularPolygon(radius=socket_af / 2.0, side_count=6,
+                               major_radius=False)   # across-flats = socket_af
+            extrude(amount=socket_depth + _RECESS_EPS, mode=Mode.SUBTRACT)
     part = bp.part
     if part.volume <= 0:                         # net guard (not is_valid — sewn-shell gotcha)
         raise ValueError("shoulder_screw: produced an empty solid")
     if len(part.solids()) != 1:                  # head/shoulder/thread must fuse to one solid
         raise ValueError("shoulder_screw: body did not fuse into a single solid")
     return part
+
+
+def shoulder_screw_views(**shape) -> SimplifiedViews:
+    """Both views of the shoulder screw in ISO 6410-3:2021 simplified form (Table 1 row 3).
+
+    ``shape`` takes the ``shoulder_screw`` keyword arguments. Both views project head, shoulder
+    and thread envelope with the socket uncut and a square end (no ``tip_chamfer``); the side
+    view draws the socket as a pocket in the head out to the hexagon corner."""
+    part = shoulder_screw(**{**shape, "tip_chamfer": None, "cut_drive": False})
+    k = shape["k"]
+    pocket = socket_pocket(shape["socket_af"] / _SQRT3, k - shape["socket_depth"], lambda x: k)
+    return SimplifiedViews(front_part=part, side_part=part,
+                           front_mark=DriveMark("hex_socket", shape["dk"]), side_symbols=pocket)

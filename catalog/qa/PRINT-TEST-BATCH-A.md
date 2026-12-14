@@ -130,6 +130,9 @@ stubs. A filled mark (slot, cross, six-lobe) paints over the centre lines, and t
 lines paint over the hollow hexagon, in the same order as a served drawing. The shipped
 drawings use the stubs because a full cross merged with the marks on screen
 (`docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`); this group checks that on paper.
+On the 27.1-dot row the gaps of the chain are shorter than the pen's round ends, so the cross
+prints as two continuous lines; a served drawing at that size would print the same, so judge it
+as it prints.
 
 ## Decide
 

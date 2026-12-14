@@ -1,9 +1,9 @@
 """Render the cells of the batch A print test: three tape strips for the driven screws.
 
 Strip A is the 19 drawings as they would ship, strip B five of them with thread lines at three
-pens (each drawing at two sub-dot phases), strip C the four head-view drive marks on a bare head circle at true printed size. This
-step writes one SVG per cell and an index.json naming every cell; the strips themselves are
-composed by catalog/qa/build-print-test-batch-a.mjs.
+pens (each drawing at two sub-dot phases), strip C the four head-view drive marks on a bare
+head circle at true printed size. This step writes one SVG per cell and an index.json naming
+every cell; the strips themselves are composed by catalog/qa/build-print-test-batch-a.mjs.
 
 Usage (inside the pinned container):
     ./catalog/run python -m catalog.qa.print_test_batch_a

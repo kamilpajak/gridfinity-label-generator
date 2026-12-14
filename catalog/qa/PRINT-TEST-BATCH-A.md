@@ -6,7 +6,7 @@ of roadmap batch A (`docs/superpowers/specs/2026-12-12-drawing-style-toggle-road
 | Strip | Question it answers                                                                             |
 | ----- | ----------------------------------------------------------------------------------------------- |
 | A     | Do the 19 drawings, as they would ship, read on a 12 mm label?                                  |
-| B     | Are thread lines drawn, and with which pen (1.5, 2.0 or 2.5 printed dots)?                      |
+| B     | Are thread lines drawn, and with which pen (1.5 or 2.0 printed dots; 2.5 for reference)?        |
 | C     | Can the four head-view drive marks be told apart at the smallest printed head (27.1 dots wide)? |
 
 A "printed dot" is one pixel of the 360 dpi label printer, 0.0706 mm.
@@ -83,12 +83,17 @@ same line can print one dot row thicker or thinner in one copy than in the other
 | 1    | none (the drawings as they would ship) |
 | 2    | 1.5 dots                               |
 | 3    | 2.0 dots                               |
-| 4    | 2.5 dots                               |
+| 4    | 2.5 dots (the outline pen)             |
 
-Thread lines are two thin lines inside the shank outline, parallel to the axis, along the
-threaded length only (on iso7379 not on the plain shoulder). They sit `max(0.15 d, 4 dots)`
-in from the outline (`THREAD_INSET_RATIO`, `THREAD_MIN_INSET_DOTS` in `catalog/render.py`);
-on din916 the inset is capped so the line stays clear of the socket pocket.
+Thread lines are two lines inside the shank outline, parallel to the axis, along the
+threaded length only (on iso7379 not on the plain shoulder). Each sits 4 printed dots in from
+the outline, centre to centre (`THREAD_MIN_INSET_DOTS` in `catalog/render.py`; 3.97 on din916,
+capped to clear the socket pocket), so about 1.5 to 2 dots of white remain between each
+thread line and the outline.
+
+The 2.5-dot pen is the outline pen (`VISIBLE_DOTS`). ISO 6410-1 (clause 3.2.1) draws the
+thread root line thin against a thick outline, so 2.5 is on the strip as the upper reference,
+not as a candidate.
 
 **Strip C — the head-view marks alone.** Each cell is a bare head circle with its mark and
 centre-line stubs, drawn by the same code as the catalog (`catalog/drive_marks.py`).
@@ -115,12 +120,14 @@ both copies of each:
 
 - both thread lines print as continuous lines, with no breaks, and
 - each thread line stays separated by white from the outline (and, on din916, from the
-  socket pocket).
+  socket pocket), and
+- each thread line reads visibly thinner than the outline.
 
 A pen that passes in one copy only fails: the result depends on the phase, and a label can
 print either one. If no pen qualifies, thread lines stay off and row 10 of
-`catalog/ISO6410-DEVIATIONS.md` becomes permanent. Group 1 is the reference: it shows the
-same drawings without thread lines.
+`catalog/ISO6410-DEVIATIONS.md` becomes permanent. A pen of 2.0 or more needs its own row in
+that register: the thread line is then thicker than the thin pen of row 8 (1.5 dots). Group 1
+is the reference: it shows the same drawings without thread lines.
 
 **Strip C.** At 27.1 dots (group 1) each mark must be told apart from the other three by
 its shape alone, not by its place in the row. A mark that is confused with another fails;

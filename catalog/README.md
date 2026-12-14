@@ -104,8 +104,9 @@ mark as a filled black shape with no outline on its own `Solid` layer, a hexagon
 an outline on `Visible`. Its centre lines are only four stubs outside the head circle.
 Departures from Table 1 are listed in `catalog/ISO6410-DEVIATIONS.md`.
 
-**Thread lines exist but are off.** Each of the four families gives its threaded length as a
-`ThreadRun` (`catalog/views.py`), and `render_two_views(..., thread_dots=...)` draws it as two
+**Thread lines exist but are off.** Each of the four families gives its thread as a
+`ThreadRun` (`catalog/views.py`; the whole shank on the slotted and socket screws, see row 18
+of `catalog/ISO6410-DEVIATIONS.md`), and `render_two_views(..., thread_dots=...)` draws it as two
 thread lines on a `Thread` layer. `build_catalog` passes no pen, so no served drawing has
 them. Whether they are switched on, and at which pen, waits for the batch A print test; how to
 build, print and judge its strips is in `catalog/qa/PRINT-TEST-BATCH-A.md`.

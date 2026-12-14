@@ -59,9 +59,9 @@ CENTERLINE_COLOR = (0, 0, 0)
 SOLID_COLOR = (0, 0, 0)
 THREAD_COLOR = (0, 0, 0)
 
-# Thread lines sit 0.15 d inside the outline (ISO 6410-3 Table 1), but at least this many dots
-# centre to centre: at 0.15 d alone a thread line leaves under one dot of white next to the
-# 2.5-dot outline on the default label.
+# 0.15 d is a proportion read off the ISO 6410-3 Table 1 figures, not a stated rule. On all 19
+# batch A drawings the 4-dot floor (centre to centre) or a set screw's 3.97-dot cap decides;
+# 0.15 d alone leaves under one dot of white on the socket and shoulder screws.
 THREAD_INSET_RATIO = 0.15
 THREAD_MIN_INSET_DOTS = 4.0
 

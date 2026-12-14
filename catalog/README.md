@@ -109,7 +109,7 @@ Departures from Table 1 are listed in `catalog/ISO6410-DEVIATIONS.md`.
 of `catalog/ISO6410-DEVIATIONS.md`), and `render_two_views(..., thread_dots=...)` draws it as two
 thread lines on a `Thread` layer. `build_catalog` passes no pen, so no served drawing has
 them. Whether they are switched on, and at which pen, waits for the batch A print test; how to
-build, print and judge its strips is in `catalog/qa/PRINT-TEST-BATCH-A.md`.
+build, print and judge its strip is in `catalog/qa/PRINT-TEST-BATCH-A.md`.
 
 **Families without simplified views keep build123d's default `look_at`,** which tilts and
 slightly stretches their side view (see the comment in `render_two_views`,

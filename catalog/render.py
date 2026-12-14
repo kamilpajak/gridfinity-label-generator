@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from build123d import ExportSVG, Face, LineType, Location, Polyline, Unit, Wire
 
 from catalog.drive_marks import mark_outlines, mark_polygons
-from catalog.views import SimplifiedViews
+from catalog.views import SimplifiedViews, ThreadRun, side_segment
 
 # --- Line style, in printed dots ---
 #
@@ -57,6 +57,14 @@ CENTER_DOTS = 1.5
 HIDDEN_COLOR = (0, 0, 0)
 CENTERLINE_COLOR = (0, 0, 0)
 SOLID_COLOR = (0, 0, 0)
+THREAD_COLOR = (0, 0, 0)
+
+# Thread lines sit 0.15 d inside the outline (ISO 6410-3 Table 1), but at least this many dots
+# centre to centre: at 0.15 d alone a thread line leaves under one dot of white next to the
+# 2.5-dot outline on the default label.
+THREAD_INSET_RATIO = 0.15
+THREAD_MIN_INSET_DOTS = 4.0
+
 _CENTER_EXT_FRAC = 0.08  # overhang past the outline, as a fraction of view size
 _CENTER_MIN_EXT_MM = 1.5  # floor so small drawings still get a visible overhang
 
@@ -329,14 +337,35 @@ def _check_mark_fits_head(mark, head_bbox) -> None:
             f"drive mark head_d {mark.head_d} does not match the drawn head view width {width:.4f}")
 
 
+def _thread_lines(runs: tuple[ThreadRun, ...], visible_weight: float, dx: float):
+    """Two side-view lines per run, parallel to the axis and inset from its outline."""
+    floor = dots_to_drawing_mm(THREAD_MIN_INSET_DOTS, visible_weight)
+    lines = []
+    for run in runs:
+        inset = max(THREAD_INSET_RATIO * 2.0 * run.radius, floor)
+        if run.max_inset is not None:
+            inset = min(inset, run.max_inset)
+        x = run.radius - inset
+        if x <= 0:
+            raise ValueError(
+                f"thread inset {inset:.4f} reaches the axis of a run of radius {run.radius}")
+        for side in (1.0, -1.0):
+            a, b = side_segment(run.z_from, side * x, run.z_to, side * x)
+            lines.append(Polyline((a[0] + dx, a[1], 0), (b[0] + dx, b[1], 0)))
+    return lines
+
+
 def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
-                     views: SimplifiedViews | None = None) -> None:
+                     views: SimplifiedViews | None = None,
+                     thread_dots: float | None = None) -> None:
     """Project `part` into a front and a side view and write them as one SVG.
 
     With `views` the drawing follows ISO 6410-3 (simplified representation): each view
     projects its own part without hidden edges, the head view carries the drive mark (a filled
     shape on the `Solid` layer or an outline on `Visible`, sized for a head of the drawn width)
     and centre-line stubs outside its outline, and the side view adds `views.side_symbols`.
+    With `thread_dots` as well, each of `views.side_threads` adds two thread lines on a `Thread`
+    layer drawn with a pen of that many printed dots; without it no `Thread` layer is written.
     Without `views` the projection is unchanged.
     """
     # Aimed at the axis origin the side frame is exactly u = -z, v = x. build123d 0.11.1 aims at
@@ -425,4 +454,12 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     if polygons:
         exporter.add_layer("Solid", fill_color=SOLID_COLOR, line_color=None)
         exporter.add_shape(_filled(polygons), layer="Solid")
+    threads = views.side_threads if views is not None and thread_dots is not None else ()
+    if threads:
+        exporter.add_layer(
+            "Thread", line_color=THREAD_COLOR,
+            line_weight=dots_to_drawing_mm(thread_dots, visible_weight),
+            line_type=LineType.CONTINUOUS,
+        )
+        exporter.add_shape(_thread_lines(threads, visible_weight, dx), layer="Thread")
     exporter.write(out_path)

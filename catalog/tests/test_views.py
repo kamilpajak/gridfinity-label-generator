@@ -1,4 +1,12 @@
-from catalog.views import side_segment, socket_pocket
+from catalog.views import SimplifiedViews, ThreadRun, side_segment, socket_pocket
+
+
+def test_simplified_views_carry_no_thread_runs_unless_given():
+    assert SimplifiedViews(front_part=None, side_part=None).side_threads == ()
+
+
+def test_thread_run_has_no_inset_cap_unless_given():
+    assert ThreadRun(z_from=-30.0, z_to=0.0, radius=5.0).max_inset is None
 
 
 def _unordered(segments):

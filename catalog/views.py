@@ -27,8 +27,20 @@ def socket_pocket(half_width: float, z_floor: float,
 
 
 @dataclass(frozen=True)
+class ThreadRun:
+    """A threaded length in the side view: from model ``z_from`` to ``z_to`` on a section of
+    outline radius ``radius``. ``max_inset`` caps the thread-line inset (drawing mm), so the line
+    keeps clear of a pocket inside the outline."""
+    z_from: float
+    z_to: float
+    radius: float
+    max_inset: float | None = None
+
+
+@dataclass(frozen=True)
 class SimplifiedViews:
     front_part: object
     side_part: object
     front_mark: DriveMark | None = None
     side_symbols: tuple = ()
+    side_threads: tuple = ()

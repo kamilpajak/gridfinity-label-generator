@@ -360,7 +360,8 @@ def _uncut(shape):
     return slotted_screw(**{**shape, "cut_drive": False})
 
 
-def _simplified_svg(tmp_path: Path, shape, name="simplified", **views_kwargs) -> str:
+def _simplified_svg(tmp_path: Path, shape, name="simplified", thread_dots=None,
+                    **views_kwargs) -> str:
     from catalog.drive_marks import DriveMark
     from catalog.render import render_two_views, DEFAULT_AXIS_Z
     from catalog.views import SimplifiedViews
@@ -369,7 +370,8 @@ def _simplified_svg(tmp_path: Path, shape, name="simplified", **views_kwargs) ->
     kwargs = {"front_part": part, "side_part": part,
               "front_mark": DriveMark(shape["drive"], shape["dk"]), **views_kwargs}
     out = tmp_path / f"{name}.svg"
-    render_two_views(part, DEFAULT_AXIS_Z, str(out), views=SimplifiedViews(**kwargs))
+    render_two_views(part, DEFAULT_AXIS_Z, str(out), views=SimplifiedViews(**kwargs),
+                     thread_dots=thread_dots)
     return out.read_text()
 
 
@@ -615,3 +617,113 @@ def test_hexalobular_is_a_filled_solid_path_with_a_lobe_up_in_the_image(tmp_path
 def test_a_mark_for_another_head_diameter_is_refused(tmp_path: Path, head_d):
     with pytest.raises(ValueError, match="head_d"):
         _mark_svg(tmp_path, "slot", head_d=head_d)
+
+
+def _shank_run(shape, **over):
+    from catalog.views import ThreadRun
+
+    return ThreadRun(**{"z_from": -shape["length"], "z_to": 0.0,
+                        "radius": shape["d_shank"] / 2, **over})
+
+
+def _side_shift(shape) -> float:
+    """How far the side view moves right: head view to x = dk/2, the gap, then u = -k."""
+    return shape["dk"] / 2 + 4.0 + shape["k"]
+
+
+def _thread_lines(svg_text: str) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    return sorted(tuple(sorted(pts)) for pts in _polylines(_layer(svg_text, "Thread")))
+
+
+def _expected_thread_lines(shape, run, inset):
+    from catalog.views import side_segment
+
+    x, shift = run.radius - inset, _side_shift(shape)
+    return sorted(tuple(sorted((u + shift, v) for u, v in side_segment(run.z_from, side * x,
+                                                                       run.z_to, side * x)))
+                  for side in (1.0, -1.0))
+
+
+def _lines_match(actual, expected) -> bool:
+    return len(actual) == len(expected) and all(
+        math.dist(p, q) < 2e-3 for a, e in zip(actual, expected) for p, q in zip(a, e))
+
+
+def test_thread_runs_draw_nothing_without_a_thread_pen(tmp_path: Path):
+    with_runs = _simplified_svg(tmp_path, CHEESE, name="runs", side_threads=(_shank_run(CHEESE),))
+    without = _simplified_svg(tmp_path, CHEESE, name="plain")
+
+    assert with_runs == without
+    assert "Thread" not in _layer_ids(with_runs)
+
+
+def test_thread_layer_is_continuous_pure_black_at_the_thread_pen(tmp_path: Path):
+    svg = _simplified_svg(tmp_path, CHEESE, thread_dots=1.5, side_threads=(_shank_run(CHEESE),))
+    thread = _layer(svg, "Thread")
+
+    assert thread.get("stroke") == "rgb(0,0,0)"
+    assert thread.get("stroke-dasharray") is None
+    assert _printed_dots(svg, "Thread") == pytest.approx(1.5, abs=0.02)
+    assert _printed_dots(svg, "Visible") == pytest.approx(2.5, abs=0.02)
+
+
+def test_each_run_draws_two_lines_along_its_threaded_length(tmp_path: Path):
+    from catalog.render import THREAD_INSET_RATIO, THREAD_MIN_INSET_DOTS
+
+    runs = (_shank_run(CHEESE, z_from=-30.0, z_to=-12.0), _shank_run(CHEESE, z_from=-8.0))
+    svg = _simplified_svg(tmp_path, CHEESE, thread_dots=2.0, side_threads=runs)
+    inset = max(THREAD_INSET_RATIO * CHEESE["d_shank"], THREAD_MIN_INSET_DOTS * _dot_mm(svg))
+
+    expected = sorted(line for run in runs for line in _expected_thread_lines(CHEESE, run, inset))
+    assert _lines_match(_thread_lines(svg), expected)
+
+
+# A slim screw: the drawing is long, so one printed dot is large against 0.15 d.
+SLIM = {**CHEESE, "dk": 10.0, "k": 4.0, "d_shank": 6.0, "length": 60.0, "drive_w": 1.6,
+        "drive_t": 1.2}
+# A stubby screw: 0.15 d is several printed dots.
+STUBBY = {**CHEESE, "dk": 40.0, "d_shank": 30.0, "length": 10.0}
+
+
+def test_thread_inset_keeps_its_dot_floor_on_a_slim_screw(tmp_path: Path):
+    from catalog.render import THREAD_INSET_RATIO, THREAD_MIN_INSET_DOTS
+
+    run = _shank_run(SLIM)
+    svg = _simplified_svg(tmp_path, SLIM, thread_dots=1.5, side_threads=(run,))
+    floor = THREAD_MIN_INSET_DOTS * _dot_mm(svg)
+    assert THREAD_INSET_RATIO * SLIM["d_shank"] < floor
+
+    assert _lines_match(_thread_lines(svg), _expected_thread_lines(SLIM, run, floor))
+
+
+def test_thread_inset_is_0_15_d_on_a_stubby_screw(tmp_path: Path):
+    from catalog.render import THREAD_INSET_RATIO, THREAD_MIN_INSET_DOTS
+
+    run = _shank_run(STUBBY)
+    svg = _simplified_svg(tmp_path, STUBBY, thread_dots=1.5, side_threads=(run,))
+    ratio = 0.15 * STUBBY["d_shank"]
+    assert THREAD_INSET_RATIO == 0.15
+    assert ratio > THREAD_MIN_INSET_DOTS * _dot_mm(svg)
+
+    assert _lines_match(_thread_lines(svg), _expected_thread_lines(STUBBY, run, ratio))
+
+
+def test_max_inset_caps_the_thread_inset(tmp_path: Path):
+    run = _shank_run(STUBBY, max_inset=1.0)
+    svg = _simplified_svg(tmp_path, STUBBY, thread_dots=1.5, side_threads=(run,))
+
+    assert _lines_match(_thread_lines(svg), _expected_thread_lines(STUBBY, run, 1.0))
+
+
+def test_a_thread_pen_without_runs_writes_no_thread_group(tmp_path: Path):
+    svg = _simplified_svg(tmp_path, CHEESE, thread_dots=1.5)
+
+    assert "Thread" not in _layer_ids(svg)
+    assert svg == _simplified_svg(tmp_path, CHEESE, name="plain")
+
+
+def test_a_thread_inset_that_reaches_the_axis_is_refused(tmp_path: Path):
+    run = _shank_run(CHEESE, radius=0.5)
+
+    with pytest.raises(ValueError, match="inset"):
+        _simplified_svg(tmp_path, CHEESE, thread_dots=1.5, side_threads=(run,))

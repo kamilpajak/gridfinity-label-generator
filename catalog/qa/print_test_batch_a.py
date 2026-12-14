@@ -1,9 +1,10 @@
-"""Render the cells of the batch A print test: three tape strips for the driven screws.
+"""Render the cells of the batch A print test, one compact tape strip for the driven screws.
 
-Strip A is the 19 drawings as they would ship, strip B five of them with thread lines at three
-pens (each drawing at two sub-dot phases), strip C the four head-view drive marks on a bare
-head circle at true printed size. This step writes one SVG per cell and an index.json naming
-every cell; the strips themselves are composed by catalog/qa/build-print-test-batch-a.mjs.
+Two cells stack in each column. Group 1 is the 19 drawings as they would ship, packed column
+by column; groups 2 and 3 are four drawings with thread lines at 1.5 and 2.0 dots, each column
+one drawing at two sub-dot phases; group 4 is the four head-view drive marks on bare heads of
+27.1 and 38 dots at true printed size. This step writes one SVG per cell and an index.json
+naming every column; the strip is composed by catalog/qa/build-print-test-batch-a.mjs.
 
 Usage (inside the pinned container):
     ./catalog/run python -m catalog.qa.print_test_batch_a
@@ -22,24 +23,26 @@ from catalog.render import preset_for_hardware_type, render_two_views
 
 OUT_DIR = Path("catalog/out/print-test/batch-a")
 
-# One group per family, in bar order; within a family the order of the dimension data.
-STRIP_A = (
+PNG = "strip-batch-a-360dpi.png"
+
+# One run per family, in tape order; within a family the order of the dimension data.
+SHIPPED = (
     ("slotted_screw", ("din84", "din85", "din963", "din964", "iso7045", "iso7046", "iso7047")),
     ("socket_screw", ("iso4762", "iso14579", "din6912", "din7984", "iso14580", "din7991",
                       "iso7380")),
     ("set_screw", ("din913", "din914", "din915", "din916")),
     ("shoulder_screw", ("iso7379",)),
 )
-STRIP_B_DRAWINGS = ("iso7045", "iso4762", "din7984", "din916", "iso7379")
-STRIP_B_PENS = (None, 1.5, 2.0, 2.5)
+THREAD_DRAWINGS = ("iso7045", "iso4762", "din916", "iso7379")
+THREAD_PENS = (1.5, 2.0)
 # Which dot rows a thin horizontal line prints on depends on where it falls on the dot grid,
 # and the app's placement fixes no phase. Shifts 0 and 0.5 dot bracket the 1-row and 2-row cases.
-STRIP_B_SHIFT_DOTS = (0.0, 0.5)
-STRIP_C_MARKS = ("slot", "cross", "hex_socket", "hexalobular")
+THREAD_SHIFT_DOTS = (0.0, 0.5)
+MARKS = ("slot", "cross", "hex_socket", "hexalobular")
 # 27.1 is the smallest printed head of the 19 drawings (iso4762), 38 about the median (37.6).
-STRIP_C_HEAD_DOTS = (27.1, 38.0)
+MARK_HEAD_DOTS = (27.1, 38.0)
 # The head-view stub overhang iso4762 prints next to its 27.1-dot head (5.76 mm at 0.663 mm/dot).
-STRIP_C_STUB_DOTS = 8.7
+MARK_STUB_DOTS = 8.7
 
 _DOT_MM = 25.4 / render.PRINT_DPI
 
@@ -55,21 +58,8 @@ def _render_drawing(entry: dict, path: Path, thread_dots: float | None = None) -
                      thread_dots=thread_dots)
 
 
-def _fill_label_slot(path: Path) -> None:
-    """Set the view box to the label's image slot centred on the head, so the app's contain fit
-    leaves the cell at scale 1 and every printed dot is a real one."""
-    w, h = render.LABEL_SLOT_W_MM, render.LABEL_SLOT_H_MM
-    svg, count = re.subn(
-        r'<svg width="[^"]*" height="[^"]*" viewBox="[^"]*"',
-        f'<svg width="{w}mm" height="{h}mm" viewBox="{-w / 2} {-h / 2} {w} {h}"',
-        path.read_text(), count=1)
-    if count != 1:
-        raise ValueError(f"{path} has no root svg size to replace")
-    path.write_text(svg)
-
-
 def _shift_down(path: Path, dots: float) -> None:
-    """Move the drawing ``dots`` printed dots down in the label slot by lowering the view box y.
+    """Move the drawing ``dots`` printed dots down in its slot by lowering the view box y.
     The contain fit reads only the view box size, so the scale stays the same."""
     text = path.read_text()
     match = re.search(r'viewBox="([^"]+)"', text)
@@ -81,14 +71,15 @@ def _shift_down(path: Path, dots: float) -> None:
 
 def render_mark(kind: str, head_dots: float, path: Path) -> None:
     """A head view at true size: a head circle of ``head_dots`` printed dots with its drive mark
-    and centre-line stubs, drawn by the renderer's own pieces with the shipped pens."""
+    and centre-line stubs, drawn by the renderer's own pieces with the shipped pens. The SVG is
+    sized in mm to its ink, so the composer places it unscaled."""
     dot = _DOT_MM
     visible = render.VISIBLE_DOTS * dot
     mark = DriveMark(kind, head_dots * dot)
     r = mark.head_d / 2.0
     circle = render._to_polylines([Edge.make_circle(r)], ARC_TOLERANCE_DOTS * dot)
     stubs = [Polyline((a[0], a[1], 0), (b[0], b[1], 0))
-             for start, end in render._head_view_stubs((-r, -r, r, r), STRIP_C_STUB_DOTS * dot)
+             for start, end in render._head_view_stubs((-r, -r, r, r), MARK_STUB_DOTS * dot)
              for a, b in render._chain_dashes(start, end, visible)]
     polygons = mark_polygons(mark, dot)
 
@@ -102,58 +93,62 @@ def render_mark(kind: str, head_dots: float, path: Path) -> None:
         exporter.add_layer("Solid", fill_color=render.SOLID_COLOR, line_color=None)
         exporter.add_shape(render._filled(polygons), layer="Solid")
     exporter.write(str(path))
-    _fill_label_slot(path)
+
+
+def _columns(cells: list[dict]) -> list[dict]:
+    """Pack cells column by column: first cell on top, second below, and so on."""
+    return [{"column": n, "top": top, "bottom": bottom}
+            for n, (top, bottom) in enumerate(
+                zip(cells[0::2], cells[1::2] + [None] * (len(cells) % 2)), start=1)]
 
 
 def build(out_dir: Path) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     entries = _load_dimensions("catalog/dimensions")
+    groups = []
 
-    strip_a = []
-    for bars, (family, drawings) in enumerate(STRIP_A, start=1):
-        cells = []
+    shipped = []
+    for family, drawings in SHIPPED:
         for sid in drawings:
-            name = f"a__{sid}.svg"
+            name = f"drawing__{sid}.svg"
             _render_drawing(entries[sid], out_dir / name)
-            cells.append({"svg": name, "drawing": sid, "variant": "as served"})
-        strip_a.append({"bars": bars, "label": family, "family": family, "cells": cells})
+            shipped.append({"svg": name, "drawing": sid, "family": family,
+                            "variant": "as served"})
+    groups.append({"label": "batch A drawings as they would ship", "layout": "fit",
+                   "columns": _columns(shipped)})
 
-    strip_b = []
-    for bars, pen in enumerate(STRIP_B_PENS, start=1):
-        variant = "no thread lines" if pen is None else f"thread lines {pen} dots"
+    for pen in THREAD_PENS:
+        variant = f"thread lines {pen} dots"
         cells = []
-        for sid in STRIP_B_DRAWINGS:
-            stem = f"b__{sid}__{'none' if pen is None else _tag(pen)}"
-            for shift in STRIP_B_SHIFT_DOTS:
+        for sid in THREAD_DRAWINGS:
+            for shift in THREAD_SHIFT_DOTS:
+                stem = f"thread__{sid}__{_tag(pen)}"
                 name = f"{stem}.svg" if shift == 0 else f"{stem}__shift{_tag(shift)}.svg"
                 _render_drawing(entries[sid], out_dir / name, thread_dots=pen)
                 if shift:
                     _shift_down(out_dir / name, shift)
                 cells.append({"svg": name, "drawing": sid, "variant": variant,
                               "shift_dots": shift})
-        strip_b.append({"bars": bars, "label": variant, "thread_dots": pen, "cells": cells})
+        groups.append({"label": variant, "layout": "fit", "thread_dots": pen,
+                       "columns": _columns(cells)})
 
-    strip_c = []
-    for bars, head_dots in enumerate(STRIP_C_HEAD_DOTS, start=1):
-        variant = f"head {head_dots} dots"
-        cells = []
-        for kind in STRIP_C_MARKS:
-            name = f"c__{kind}__{_tag(head_dots)}.svg"
+    cells = []
+    for kind in MARKS:
+        for head_dots in MARK_HEAD_DOTS:
+            name = f"mark__{kind}__{_tag(head_dots)}.svg"
             render_mark(kind, head_dots, out_dir / name)
-            cells.append({"svg": name, "drawing": kind, "variant": variant})
-        strip_c.append({"bars": bars, "label": variant, "head_dots": head_dots, "cells": cells})
+            cells.append({"svg": name, "drawing": kind, "variant": f"head {head_dots} dots",
+                          "head_dots": head_dots})
+    groups.append({"label": "head-view drive marks at true size", "layout": "true size",
+                   "columns": _columns(cells)})
 
     index = {
         "dpi": render.PRINT_DPI,
-        "strips": [
-            {"id": "a", "png": "strip-a-360dpi.png",
-             "title": "batch A drawings as they would ship", "groups": strip_a},
-            {"id": "b", "png": "strip-b-360dpi.png",
-             "title": "thread lines, one group per pen", "groups": strip_b},
-            {"id": "c", "png": "strip-c-360dpi.png",
-             "title": "head-view drive marks at true size", "groups": strip_c},
-        ],
+        "png": PNG,
+        "reading": ("groups left to right, group n introduced by n solid bars; in a group the "
+                    "columns left to right; in a column the top cell, then the bottom cell"),
+        "groups": [{"bars": bars, **group} for bars, group in enumerate(groups, start=1)],
     }
     (out_dir / "index.json").write_text(json.dumps(index, indent=2) + "\n")
     return index

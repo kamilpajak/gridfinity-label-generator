@@ -7,6 +7,8 @@
  * Each group is introduced by a run of solid bars, one bar for the first group,
  * two for the second, and so on. Bars, not printed digits, because a digit small
  * enough to fit beside a 10mm drawing is exactly the thing under test.
+ * With `stacked`, a group is columns of two cells, top and bottom, each at the
+ * size above; a `trueSize` group places its SVGs at their own mm size instead.
  */
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -29,6 +31,7 @@ const GROUP_GAP_MM = 3;
 const BAR_W_MM = 0.7;
 const BAR_H_MM = 4;
 const BAR_GAP_MM = 0.6;
+const PAIR_GAP_MM = 0.5; // least white between the two cells of a stacked column
 
 /** Fit a drawing into the slot the same way the app does: contain, centred. */
 function fitted(svgText) {
@@ -41,11 +44,126 @@ function fitted(svgText) {
 	return { width: w * scale, height: h * scale };
 }
 
+/** An SVG sized in mm on its root element, placed unscaled. */
+function trueSized(svgText) {
+	const size = (attr) => {
+		const m = svgText.match(new RegExp(`<svg[^>]*?\\s${attr}="([\\d.]+)mm"`));
+		if (!m) throw new Error(`true-size cell has no ${attr} in mm`);
+		return Number(m[1]);
+	};
+	return { width: size('width'), height: size('height') };
+}
+
+function inlined(svgText) {
+	return svgText
+		.replace(/<svg([^>]*?)width="[^"]*"/, '<svg$1')
+		.replace(/<svg([^>]*?)height="[^"]*"/, '<svg$1');
+}
+
+/**
+ * Top-left y in dots of the top and bottom cell of a column. The white left
+ * over is split evenly, gap at least PAIR_GAP_MM; whole dots, so two equal
+ * drawings land on the same dot phase in both rows.
+ */
+function stackedRows(top, bottom, heightDots, where) {
+	const ht = mm(top.height);
+	const hb = bottom ? mm(bottom.height) : 0;
+	const minGap = bottom ? mm(PAIR_GAP_MM) : 0;
+	const free = heightDots - ht - hb;
+	if (free < minGap) {
+		throw new Error(
+			`${where}: cells ${top.height} + ${bottom?.height ?? 0} mm do not fit ` +
+				`${SLOT_H_MM} mm with ${PAIR_GAP_MM} mm between them`
+		);
+	}
+	const gap = bottom ? Math.max(minGap, free / 3) : 0;
+	const margin = (free - gap) / 2;
+	const topY = Math.floor(margin);
+	const bottomY = Math.min(Math.ceil(heightDots - margin - hb), Math.floor(heightDots - hb));
+	if (bottom && bottomY - topY - ht < minGap) {
+		throw new Error(`${where}: less than ${PAIR_GAP_MM} mm between the cells`);
+	}
+	return [topY, bottomY];
+}
+
+/**
+ * The stacked page: each group `{ bars, trueSize, columns: [{ top, bottom }] }`
+ * holds SVG text per cell, `bottom` may be null. Placed absolutely, in dots.
+ */
+function stackedPage(groups) {
+	const heightDots = Math.round(mm(SLOT_H_MM));
+	const boxes = [];
+	let x = 0;
+	for (const [i, g] of groups.entries()) {
+		for (let b = 0; b < g.bars; b++) {
+			if (b) x += mm(BAR_GAP_MM);
+			boxes.push({
+				cls: 'bar',
+				x,
+				y: (heightDots - mm(BAR_H_MM)) / 2,
+				w: mm(BAR_W_MM),
+				h: mm(BAR_H_MM)
+			});
+			x += mm(BAR_W_MM);
+		}
+		for (const [j, col] of g.columns.entries()) {
+			x += mm(j ? CELL_GAP_MM : GROUP_GAP_MM);
+			const [top, bottom] = [col.top, col.bottom].map(
+				(svg) => svg && { inline: inlined(svg), ...(g.trueSize ? trueSized(svg) : fitted(svg)) }
+			);
+			const colW = g.trueSize ? Math.max(top.width, bottom?.width ?? 0) : SLOT_W_MM;
+			const ys = stackedRows(top, bottom, heightDots, `group ${i + 1} column ${j + 1}`);
+			for (const [row, cell] of [top, bottom].entries()) {
+				if (!cell) continue;
+				boxes.push({
+					cls: 'cell',
+					x: x + (mm(colW) - mm(cell.width)) / 2,
+					y: ys[row],
+					w: mm(cell.width),
+					h: mm(cell.height),
+					inline: cell.inline,
+					at: { group: i + 1, column: j + 1, row: row ? 'bottom' : 'top' }
+				});
+			}
+			x += mm(colW);
+		}
+		if (i < groups.length - 1) x += mm(GROUP_GAP_MM);
+	}
+
+	const widthDots = Math.ceil(x);
+	const html = `<style>
+  html, body { margin: 0; padding: 0; background: #fff }
+  body { position: relative; width: ${widthDots}px; height: ${heightDots}px; overflow: hidden }
+  .bar, .cell { position: absolute }
+  .bar { background: #000 }
+  .cell svg { display: block; width: 100%; height: 100% }
+</style>
+<body>
+${boxes
+	.map(
+		(b) =>
+			`<div class="${b.cls}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${b.inline ?? ''}</div>`
+	)
+	.join('\n')}
+</body>`;
+	const round = (v) => Number(v.toFixed(2));
+	const placed = boxes
+		.filter((b) => b.at)
+		.map((b) => ({ ...b.at, x: round(b.x), y: round(b.y), width: round(b.w), height: round(b.h) }));
+	return { html, widthDots, heightDots, placed };
+}
+
 /**
  * Render `groups` (each `{ bars, svgs: [svgText, ...] }`, in order) into a PNG
- * at `out`. Returns the page HTML and what was written.
+ * at `out`; with `{ stacked: true }` the groups are as `stackedPage` takes them.
+ * Returns the page HTML and what was written.
  */
-export async function composeStrip(groups, out) {
+export async function composeStrip(groups, out, { stacked = false } = {}) {
+	if (stacked) {
+		const { html, widthDots, heightDots, placed } = stackedPage(groups);
+		const result = await renderPng(html, widthDots, heightDots, out);
+		return { html, summary: { ...result, placed_dots: placed } };
+	}
 	let bodyWidthMm = 0;
 	const laidOut = [];
 
@@ -118,6 +236,10 @@ ${laidOut
 	.join('\n')}
 </body>`;
 
+	return { html, summary: await renderPng(html, widthDots, heightDots, out) };
+}
+
+async function renderPng(html, widthDots, heightDots, out) {
 	const browser = await chromium.launch();
 	const page = await browser.newPage({
 		viewport: { width: widthDots, height: heightDots },
@@ -155,16 +277,13 @@ ${laidOut
 
 	const meta = await sharp(out).metadata();
 	return {
-		html,
-		summary: {
-			out,
-			dpi: meta.density,
-			png_px: { width: meta.width, height: meta.height },
-			png_mm: {
-				width: Number(((meta.width / DPI) * 25.4).toFixed(1)),
-				height: Number(((meta.height / DPI) * 25.4).toFixed(1))
-			},
-			trimmed_dots: { left: inkLeft, right: info.width - 1 - inkRight }
-		}
+		out,
+		dpi: meta.density,
+		png_px: { width: meta.width, height: meta.height },
+		png_mm: {
+			width: Number(((meta.width / DPI) * 25.4).toFixed(1)),
+			height: Number(((meta.height / DPI) * 25.4).toFixed(1))
+		},
+		trimmed_dots: { left: inkLeft, right: info.width - 1 - inkRight }
 	};
 }

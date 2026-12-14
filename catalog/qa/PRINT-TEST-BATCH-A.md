@@ -32,7 +32,7 @@ The Node step prints a JSON report with each strip's size (`png_mm`). Today the 
 | Strip | Pixels     | Size on tape    |
 | ----- | ---------- | --------------- |
 | A     | 3772 x 142 | 266.1 x 10.0 mm |
-| B     | 3950 x 142 | 278.7 x 10.0 mm |
+| B     | 7522 x 142 | 530.7 x 10.0 mm |
 | C     | 1509 x 142 | 106.5 x 10.0 mm |
 
 ## Print
@@ -72,7 +72,11 @@ iso7045, iso7046 and iso7047; a six-lobe mark on iso14579 and iso14580; a hollow
 all the others.
 
 **Strip B — thread lines.** Every group holds the same five drawings, left to right:
-iso7045, iso4762, din7984, din916, iso7379.
+iso7045, iso4762, din7984, din916, iso7379. Each drawing is there twice, side by side: as
+placed, then moved half a printed dot down. Which dot rows a thin line prints on depends on
+where the line falls on the dot grid (its phase), and on a label that phase changes with the
+label length, the QR code and the image's place. The two copies show the two extremes: the
+same line can print one dot row thicker or thinner in one copy than in the other.
 
 | Bars | Thread lines                           |
 | ---- | -------------------------------------- |
@@ -106,15 +110,17 @@ centre-line stubs, drawn by the same code as the catalog (`catalog/drive_marks.p
 
 A drawing that fails is listed with what failed.
 
-**Strip B.** The candidate pen is the thinnest one at which, on all five drawings:
+**Strip B.** The candidate pen is the thinnest one at which, on all five drawings and in
+both copies of each:
 
 - both thread lines print as continuous lines, with no breaks, and
 - each thread line stays separated by white from the outline (and, on din916, from the
   socket pocket).
 
-If no pen qualifies, thread lines stay off and row 10 of `catalog/ISO6410-DEVIATIONS.md`
-becomes permanent. Group 1 is the reference: it shows the same drawings without thread
-lines.
+A pen that passes in one copy only fails: the result depends on the phase, and a label can
+print either one. If no pen qualifies, thread lines stay off and row 10 of
+`catalog/ISO6410-DEVIATIONS.md` becomes permanent. Group 1 is the reference: it shows the
+same drawings without thread lines.
 
 **Strip C.** At 27.1 dots (group 1) each mark must be told apart from the other three by
 its shape alone, not by its place in the row. A mark that is confused with another fails;

@@ -89,15 +89,43 @@ def test_strip_b_groups_are_the_pens_over_the_same_five_drawings(built):
 
     assert [g["thread_dots"] for g in strip["groups"]] == [None, 1.5, 2.0, 2.5]
     for group in strip["groups"]:
-        assert [cell["drawing"] for cell in group["cells"]] == [
-            "iso7045", "iso4762", "din7984", "din916", "iso7379"]
+        assert [(cell["drawing"], cell["shift_dots"]) for cell in group["cells"]] == [
+            (sid, shift) for sid in ("iso7045", "iso4762", "din7984", "din916", "iso7379")
+            for shift in (0.0, 0.5)]
+
+
+def _unshifted(group: dict) -> list[dict]:
+    return [cell for cell in group["cells"] if cell["shift_dots"] == 0.0]
+
+
+def _view_box(svg_text: str) -> list[float]:
+    return [float(v) for v in ET.fromstring(svg_text).get("viewBox").split()]
+
+
+def test_strip_b_shifted_cells_move_the_drawing_half_a_printed_dot_down_and_nothing_else(built):
+    out, index = built
+
+    for group in _strip(index, "b")["groups"]:
+        cells = group["cells"]
+        for base, shifted in zip(cells[0::2], cells[1::2]):
+            assert (base["drawing"], shifted["shift_dots"]) == (shifted["drawing"], 0.5)
+            base_svg = (out / base["svg"]).read_text()
+            shifted_svg = (out / shifted["svg"]).read_text()
+            x, y, w, h = _view_box(base_svg)
+            scale = min(11.4 / w, 10.0 / h)  # the contain fit into the label slot
+
+            sx, sy, sw, sh = _view_box(shifted_svg)
+            assert (sx, sw, sh) == (x, w, h), shifted["svg"]
+            assert (y - sy) * scale == pytest.approx(0.5 * DOT_MM, abs=1e-6), shifted["svg"]
+            strip_box = re.compile(r'viewBox="[^"]*"')
+            assert strip_box.sub("", shifted_svg, 1) == strip_box.sub("", base_svg, 1)
 
 
 def test_strip_b_cells_without_thread_lines_are_the_served_drawings(built):
     out, index = built
     (none,) = [g for g in _strip(index, "b")["groups"] if g["thread_dots"] is None]
 
-    for cell in none["cells"]:
+    for cell in _unshifted(none):
         served = (SERVED / f"{cell['drawing']}.svg").read_bytes()
         assert (out / cell["svg"]).read_bytes() == served, cell["svg"]
 
@@ -107,7 +135,7 @@ def test_strip_b_thread_cells_differ_from_the_served_drawing_only_by_a_thread_gr
     pens = [g for g in _strip(index, "b")["groups"] if g["thread_dots"] is not None]
 
     for group in pens:
-        for cell in group["cells"]:
+        for cell in _unshifted(group):
             svg = (out / cell["svg"]).read_text()
             served = (SERVED / f"{cell['drawing']}.svg").read_text()
             thread = _layer(svg, "Thread")

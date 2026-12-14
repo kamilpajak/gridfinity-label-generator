@@ -1,7 +1,7 @@
 """Render the cells of the batch A print test: three tape strips for the driven screws.
 
 Strip A is the 19 drawings as they would ship, strip B five of them with thread lines at three
-pens, strip C the four head-view drive marks on a bare head circle at true printed size. This
+pens (each drawing at two sub-dot phases), strip C the four head-view drive marks on a bare head circle at true printed size. This
 step writes one SVG per cell and an index.json naming every cell; the strips themselves are
 composed by catalog/qa/build-print-test-batch-a.mjs.
 
@@ -32,6 +32,9 @@ STRIP_A = (
 )
 STRIP_B_DRAWINGS = ("iso7045", "iso4762", "din7984", "din916", "iso7379")
 STRIP_B_PENS = (None, 1.5, 2.0, 2.5)
+# Which dot rows a thin horizontal line prints on depends on where it falls on the dot grid,
+# and the app's placement fixes no phase. Shifts 0 and 0.5 dot bracket the 1-row and 2-row cases.
+STRIP_B_SHIFT_DOTS = (0.0, 0.5)
 STRIP_C_MARKS = ("slot", "cross", "hex_socket", "hexalobular")
 # 27.1 is the smallest printed head of the 19 drawings (iso4762), 38 about the median (37.6).
 STRIP_C_HEAD_DOTS = (27.1, 38.0)
@@ -63,6 +66,17 @@ def _fill_label_slot(path: Path) -> None:
     if count != 1:
         raise ValueError(f"{path} has no root svg size to replace")
     path.write_text(svg)
+
+
+def _shift_down(path: Path, dots: float) -> None:
+    """Move the drawing ``dots`` printed dots down in the label slot by lowering the view box y.
+    The contain fit reads only the view box size, so the scale stays the same."""
+    text = path.read_text()
+    match = re.search(r'viewBox="([^"]+)"', text)
+    x, y, w, h = match.group(1).split()
+    scale = min(render.LABEL_SLOT_W_MM / float(w), render.LABEL_SLOT_H_MM / float(h))
+    shifted_y = float(y) - dots * _DOT_MM / scale
+    path.write_text(text.replace(match.group(0), f'viewBox="{x} {shifted_y:.6f} {w} {h}"', 1))
 
 
 def render_mark(kind: str, head_dots: float, path: Path) -> None:
@@ -110,9 +124,14 @@ def build(out_dir: Path) -> dict:
         variant = "no thread lines" if pen is None else f"thread lines {pen} dots"
         cells = []
         for sid in STRIP_B_DRAWINGS:
-            name = f"b__{sid}__{'none' if pen is None else _tag(pen)}.svg"
-            _render_drawing(entries[sid], out_dir / name, thread_dots=pen)
-            cells.append({"svg": name, "drawing": sid, "variant": variant})
+            stem = f"b__{sid}__{'none' if pen is None else _tag(pen)}"
+            for shift in STRIP_B_SHIFT_DOTS:
+                name = f"{stem}.svg" if shift == 0 else f"{stem}__shift{_tag(shift)}.svg"
+                _render_drawing(entries[sid], out_dir / name, thread_dots=pen)
+                if shift:
+                    _shift_down(out_dir / name, shift)
+                cells.append({"svg": name, "drawing": sid, "variant": variant,
+                              "shift_dots": shift})
         strip_b.append({"bars": bars, "label": variant, "thread_dots": pen, "cells": cells})
 
     strip_c = []

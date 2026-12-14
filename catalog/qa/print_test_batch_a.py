@@ -3,8 +3,10 @@
 Two cells stack in each column. Group 1 is the 19 drawings as they would ship, packed column
 by column; groups 2 and 3 are four drawings with thread lines at 1.5 and 2.0 dots, each column
 one drawing at two sub-dot phases; group 4 is the four head-view drive marks on bare heads of
-27.1 and 38 dots at true printed size. This step writes one SVG per cell and an index.json
-naming every column; the strip is composed by catalog/qa/build-print-test-batch-a.mjs.
+27.1 and 38 dots at true printed size, with centre-line stubs outside the head; group 5 is
+group 4 with a full centre-line cross through the head instead. This step writes one SVG per
+cell and an index.json naming every column; the strip is composed by
+catalog/qa/build-print-test-batch-a.mjs.
 
 Usage (inside the pinned container):
     ./catalog/run python -m catalog.qa.print_test_batch_a
@@ -42,7 +44,9 @@ MARKS = ("slot", "cross", "hex_socket", "hexalobular")
 # 27.1 is the smallest printed head of the 19 drawings (iso4762), 38 about the median (37.6).
 MARK_HEAD_DOTS = (27.1, 38.0)
 # The head-view stub overhang iso4762 prints next to its 27.1-dot head (5.76 mm at 0.663 mm/dot).
+# Group 5's full cross overhangs the circle by the same length.
 MARK_STUB_DOTS = 8.7
+FULL_CROSS = "full centre-line cross"
 
 _DOT_MM = 25.4 / render.PRINT_DPI
 
@@ -69,18 +73,23 @@ def _shift_down(path: Path, dots: float) -> None:
     path.write_text(text.replace(match.group(0), f'viewBox="{x} {shifted_y:.6f} {w} {h}"', 1))
 
 
-def render_mark(kind: str, head_dots: float, path: Path) -> None:
+def render_mark(kind: str, head_dots: float, path: Path, full_cross: bool = False) -> None:
     """A head view at true size: a head circle of ``head_dots`` printed dots with its drive mark
-    and centre-line stubs, drawn by the renderer's own pieces with the shipped pens. The SVG is
-    sized in mm to its ink, so the composer places it unscaled."""
+    and centre-line stubs, drawn by the renderer's own pieces with the shipped pens. With
+    ``full_cross`` the centre lines are the full cross the renderer draws on a view without
+    simplified views, through the head with the same overhang. The SVG is sized in mm to its
+    ink, so the composer places it unscaled."""
     dot = _DOT_MM
     visible = render.VISIBLE_DOTS * dot
     mark = DriveMark(kind, head_dots * dot)
     r = mark.head_d / 2.0
     circle = render._to_polylines([Edge.make_circle(r)], ARC_TOLERANCE_DOTS * dot)
-    stubs = [Polyline((a[0], a[1], 0), (b[0], b[1], 0))
-             for start, end in render._head_view_stubs((-r, -r, r, r), MARK_STUB_DOTS * dot)
-             for a, b in render._chain_dashes(start, end, visible)]
+    head, overhang = (-r, -r, r, r), MARK_STUB_DOTS * dot
+    arms = (render._centerline_coords(head, overhang, cross=True) if full_cross
+            else render._head_view_stubs(head, overhang))
+    centre_lines = [Polyline((a[0], a[1], 0), (b[0], b[1], 0))
+                    for start, end in arms
+                    for a, b in render._chain_dashes(start, end, visible)]
     polygons = mark_polygons(mark, dot)
 
     exporter = ExportSVG(unit=Unit.MM, precision=3, margin=0.0)
@@ -88,7 +97,7 @@ def render_mark(kind: str, head_dots: float, path: Path) -> None:
     exporter.add_layer("Center", line_color=render.CENTERLINE_COLOR,
                        line_weight=render.CENTER_DOTS * dot, line_type=LineType.CONTINUOUS)
     exporter.add_shape(circle + render._stroked(mark_outlines(mark, dot)), layer="Visible")
-    exporter.add_shape(stubs, layer="Center")
+    exporter.add_shape(centre_lines, layer="Center")
     if polygons:
         exporter.add_layer("Solid", fill_color=render.SOLID_COLOR, line_color=None)
         exporter.add_shape(render._filled(polygons), layer="Solid")
@@ -133,15 +142,17 @@ def build(out_dir: Path) -> dict:
         groups.append({"label": variant, "layout": "fit", "thread_dots": pen,
                        "columns": _columns(cells)})
 
-    cells = []
-    for kind in MARKS:
-        for head_dots in MARK_HEAD_DOTS:
-            name = f"mark__{kind}__{_tag(head_dots)}.svg"
-            render_mark(kind, head_dots, out_dir / name)
-            cells.append({"svg": name, "drawing": kind, "variant": f"head {head_dots} dots",
-                          "head_dots": head_dots})
-    groups.append({"label": "head-view drive marks at true size", "layout": "true size",
-                   "columns": _columns(cells)})
+    for full_cross in (False, True):
+        suffix, note = ("__full_cross", f", {FULL_CROSS}") if full_cross else ("", "")
+        cells = []
+        for kind in MARKS:
+            for head_dots in MARK_HEAD_DOTS:
+                name = f"mark__{kind}__{_tag(head_dots)}{suffix}.svg"
+                render_mark(kind, head_dots, out_dir / name, full_cross=full_cross)
+                cells.append({"svg": name, "drawing": kind,
+                              "variant": f"head {head_dots} dots{note}", "head_dots": head_dots})
+        groups.append({"label": f"head-view drive marks at true size{note}",
+                       "layout": "true size", "columns": _columns(cells)})
 
     index = {
         "dpi": render.PRINT_DPI,

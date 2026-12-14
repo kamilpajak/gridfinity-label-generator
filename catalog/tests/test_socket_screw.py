@@ -321,3 +321,19 @@ def test_registry_hands_out_the_simplified_views_of_a_socket_screw():
     from catalog.models._registry import simplified_views
 
     assert simplified_views("socket_screw", LOB).front_mark == DriveMark("hexalobular", LOB["dk"])
+
+
+_THREAD_CASES = {"cylindrical_hex": HEX, "cylindrical_lobular": LOB,
+                 "countersunk": {**HEX, "dk": 24.0, "k": 6.5, "socket_af": 8.0,
+                                 "socket_depth": 4.45, "head": "countersunk"},
+                 "button": {**HEX, "dk": 21.0, "k": 6.6, "socket_af": 8.0,
+                            "socket_depth": 4.4, "head": "button"}}
+
+
+@pytest.mark.parametrize("shape", _THREAD_CASES.values(), ids=_THREAD_CASES.keys())
+def test_thread_runs_over_the_whole_shank(shape):
+    from catalog.models.socket_screw import socket_screw_views
+    from catalog.views import ThreadRun
+
+    assert socket_screw_views(**shape).side_threads == (
+        ThreadRun(z_from=-shape["length"], z_to=0.0, radius=shape["d_shank"] / 2),)

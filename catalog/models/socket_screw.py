@@ -24,7 +24,7 @@ from build123d import (
 
 from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
-from catalog.views import SimplifiedViews, socket_pocket
+from catalog.views import SimplifiedViews, ThreadRun, socket_pocket
 
 _MIN_WALL_MM = 0.1                # local min wall (not imported — keep the screw_common-only dep)
 _DRIVES = ("hex", "lobular")
@@ -160,10 +160,13 @@ def socket_screw_views(**shape) -> SimplifiedViews:
     ``shape`` takes the ``socket_screw`` keyword arguments. Both views project the screw with the
     socket uncut and without ``tip_chamfer``. The head view carries the socket mark sized from
     ``dk``; the side view draws the socket as a pocket out to the hexagon corner or the lobe tip,
-    the direction in which the head-view mark points up."""
+    the direction in which the head-view mark points up. The data gives no thread length, so
+    the thread runs over the whole shank."""
     part = socket_screw(**{**shape, "tip_chamfer": None, "cut_drive": False})
     head, dk, k = shape.get("head", "cylindrical"), shape["dk"], shape["k"]
     pocket = socket_pocket(_socket_outer_r(shape["drive"], shape["socket_af"]),
                            k - shape["socket_depth"], lambda x: _head_top_z(head, dk, k, x))
+    thread = ThreadRun(z_from=-shape["length"], z_to=0.0, radius=shape["d_shank"] / 2.0)
     return SimplifiedViews(front_part=part, side_part=part,
-                           front_mark=DriveMark(_MARKS[shape["drive"]], dk), side_symbols=pocket)
+                           front_mark=DriveMark(_MARKS[shape["drive"]], dk), side_symbols=pocket,
+                           side_threads=(thread,))

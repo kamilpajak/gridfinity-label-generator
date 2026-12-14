@@ -21,7 +21,7 @@ from build123d import (
 )
 
 from catalog.drive_marks import DriveMark
-from catalog.views import SimplifiedViews, side_segment, socket_pocket
+from catalog.views import SimplifiedViews, ThreadRun, side_segment, socket_pocket
 
 _MIN_WALL_MM = 0.1               # local min wall (self-contained generator)
 _MIN_CORE_MM = 0.1               # min axial solid core between the socket floor and the point
@@ -114,11 +114,16 @@ def set_screw_views(**shape) -> SimplifiedViews:
     ``shape`` takes the ``set_screw`` keyword arguments. Both views project the screw with the
     socket uncut and without ``tip_chamfer``; the side view draws the socket as a pocket out to
     the hexagon corner. Cone and dog points keep their outline. A cup point is drawn as a square
-    end with the recess as two lines from the mouth to the apex."""
+    end with the recess as two lines from the mouth to the apex. The thread runs over the body,
+    from the point end (the top of a cone or dog point) to the socket end, its line held
+    halfway between the outline and the pocket flank at most."""
     shape = {**shape, "tip_chamfer": None}
     part = set_screw(**shape, cut_drive=False)
-    symbols = socket_pocket(shape["socket_af"] / math.sqrt(3.0),
-                            shape["length"] - shape["socket_depth"], lambda x: shape["length"])
+    r, flank = shape["d"] / 2.0, shape["socket_af"] / math.sqrt(3.0)
+    symbols = socket_pocket(flank, shape["length"] - shape["socket_depth"],
+                            lambda x: shape["length"])
+    thread = ThreadRun(z_from=shape["point_h"] if shape["point"] in ("cone", "dog") else 0.0,
+                       z_to=shape["length"], radius=r, max_inset=(r - flank) / 2.0)
     if shape["point"] == "cup":
         # The cup build above only validates the shape: its recess shows as the two lines.
         part = set_screw(**{**shape, "point": "flat", "point_h": None, "point_d": None},
@@ -127,4 +132,5 @@ def set_screw_views(**shape) -> SimplifiedViews:
         symbols += tuple(side_segment(0.0, side * mouth, shape["point_h"], 0.0)
                          for side in (1.0, -1.0))
     return SimplifiedViews(front_part=part, side_part=part,
-                           front_mark=DriveMark("hex_socket", shape["d"]), side_symbols=symbols)
+                           front_mark=DriveMark("hex_socket", shape["d"]), side_symbols=symbols,
+                           side_threads=(thread,))

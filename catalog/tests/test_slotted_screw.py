@@ -418,3 +418,15 @@ def test_registry_hands_out_the_simplified_views_of_a_slotted_screw():
 
 def test_registry_has_no_simplified_views_for_a_hex_nut():
     assert simplified_views("hex_nut", {"s": 18.0, "m": 10.8, "bore": 10.2}) is None
+
+
+_THREAD_CASES = {"cheese": CHEESE, "pan": PAN, "countersunk": CSK, "raised": RAISED,
+                 "cross_pan_dome": PAN_DOME}
+
+
+@pytest.mark.parametrize("shape", _THREAD_CASES.values(), ids=_THREAD_CASES.keys())
+def test_thread_runs_over_the_whole_shank(shape):
+    from catalog.views import ThreadRun
+
+    assert slotted_screw_views(**shape).side_threads == (
+        ThreadRun(z_from=-shape["length"], z_to=0.0, radius=shape["d_shank"] / 2),)

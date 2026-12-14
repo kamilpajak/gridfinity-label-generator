@@ -24,7 +24,7 @@ from build123d import (
 
 from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
-from catalog.views import SimplifiedViews, socket_pocket
+from catalog.views import SimplifiedViews, ThreadRun, socket_pocket
 
 _MIN_WALL_MM = 0.1               # local min wall (not imported — keep the screw_common-only dep)
 _RECESS_EPS = 0.05               # cutter pokes this far above the top face for a clean rim cut
@@ -102,9 +102,14 @@ def shoulder_screw_views(**shape) -> SimplifiedViews:
 
     ``shape`` takes the ``shoulder_screw`` keyword arguments. Both views project head, shoulder
     and thread envelope with the socket uncut and a square end (no ``tip_chamfer``); the side
-    view draws the socket as a pocket in the head out to the hexagon corner."""
+    view draws the socket as a pocket in the head out to the hexagon corner. The thread runs
+    over the thread envelope only."""
     part = shoulder_screw(**{**shape, "tip_chamfer": None, "cut_drive": False})
     k = shape["k"]
     pocket = socket_pocket(shape["socket_af"] / _SQRT3, k - shape["socket_depth"], lambda x: k)
+    shoulder_len = shape["shoulder_len"]
+    thread = ThreadRun(z_from=-(shoulder_len + shape["thread_len"]), z_to=-shoulder_len,
+                       radius=shape["d_thread"] / 2.0)
     return SimplifiedViews(front_part=part, side_part=part,
-                           front_mark=DriveMark("hex_socket", shape["dk"]), side_symbols=pocket)
+                           front_mark=DriveMark("hex_socket", shape["dk"]), side_symbols=pocket,
+                           side_threads=(thread,))

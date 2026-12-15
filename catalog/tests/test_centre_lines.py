@@ -16,6 +16,8 @@ _NUM = r"-?\d+(?:\.\d+)?"
 # din472, the drawing printed largest (10.45 dots per drawing mm, measured 2026-12-15).
 _DOT_TOLERANCE = 0.02
 _OUTLINE_LAYERS = ("Visible", "Hidden", "Solid")
+# A stub starts on the outline; both are stored to 3 decimals.
+_COORD_TOLERANCE = 0.001
 
 
 def _base_drawings() -> list[str]:
@@ -60,8 +62,8 @@ def _printed_dots_per_mm(svg_text: str) -> float:
 def _two_views(svg_text: str):
     """Outline boxes of the head and side view, and the Center segments of each.
 
-    The outlines cover two separate spans of x; a Center segment belongs to the span its
-    middle lies on the side of.
+    Every chain begins inside its view's outline and its outermost long dash crosses it, so a
+    segment belongs to each view whose box it touches; one that touches both is in both lists.
     """
     layers = _layers(ET.fromstring(svg_text))
     shapes = [s for name in _OUTLINE_LAYERS for s in _polylines(layers.get(name))]
@@ -74,11 +76,20 @@ def _two_views(svg_text: str):
             merged.append([lo, hi])
     assert len(merged) == 2, f"expected two views, found {len(merged)} spans of outline"
     split = (merged[0][1] + merged[1][0]) / 2
+    front = _box([p for s in shapes for p in s if p[0] < split])
+    side = _box([p for s in shapes for p in s if p[0] > split])
     centre = _polylines(layers["Center"])
-    return (_box([p for s in shapes for p in s if p[0] < split]),
-            _box([p for s in shapes for p in s if p[0] > split]),
-            [s for s in centre if (s[0][0] + s[-1][0]) / 2 < split],
-            [s for s in centre if (s[0][0] + s[-1][0]) / 2 > split])
+    floating = [s for s in centre if not (_touches(s, front) or _touches(s, side))]
+    assert floating == [], f"Center segments touching neither view: {floating}"
+    return (front, side, [s for s in centre if _touches(s, front)],
+            [s for s in centre if _touches(s, side)])
+
+
+def _touches(segment, box) -> bool:
+    (x0, y0), (x1, y1) = segment[0], segment[-1]
+    return (min(x0, x1) <= box[2] + _COORD_TOLERANCE and max(x0, x1) >= box[0] - _COORD_TOLERANCE
+            and min(y0, y1) <= box[3] + _COORD_TOLERANCE
+            and max(y0, y1) >= box[1] - _COORD_TOLERANCE)
 
 
 def _enters(segment, box) -> bool:
@@ -104,9 +115,28 @@ def test_views_centre_line_tips_are_at_least_the_clearance_apart(svg_name):
     assert white_dots >= VIEW_CLEARANCE_DOTS - _DOT_TOLERANCE
 
 
+def _entering_the_other_view(svg_text: str) -> list:
+    front, side, head, side_axis = _two_views(svg_text)
+    return [s for s in head if _enters(s, side)] + [s for s in side_axis if _enters(s, front)]
+
+
+def _head_stub_reaching_into_the_side_view(svg_text: str) -> str:
+    """The drawing with the head view's right-hand stub run 1 mm into the side view's box."""
+    front, side, _, _ = _two_views(svg_text)
+    root = ET.fromstring(svg_text)
+    for line in _layers(root)["Center"]:
+        if float(line.get("x1")) == front[2] and float(line.get("y1")) == float(line.get("y2")):
+            line.set("x2", str(side[0] + 1.0))
+            return ET.tostring(root, encoding="unicode")
+    raise AssertionError("no head-view stub starts on the right of the head outline")
+
+
 @pytest.mark.parametrize("svg_name", _base_drawings())
 def test_no_centre_line_enters_the_other_view(svg_name):
-    front, side, head, side_axis = _two_views((OUT / svg_name).read_text())
+    assert _entering_the_other_view((OUT / svg_name).read_text()) == []
 
-    assert [s for s in head if _enters(s, side)] == []
-    assert [s for s in side_axis if _enters(s, front)] == []
+
+def test_guard_sees_a_head_stub_reaching_into_the_side_view():
+    reaching = _head_stub_reaching_into_the_side_view((OUT / "din84.svg").read_text())
+
+    assert _entering_the_other_view(reaching) != []

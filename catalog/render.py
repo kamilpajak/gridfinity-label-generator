@@ -60,8 +60,8 @@ SOLID_COLOR = (0, 0, 0)
 
 # Centre-line lengths in printed dots, measured 2026-12-15: a 4 mm gap ran the head view's centre
 # line into the side-view axis on 71 of 125 drawings; a 3-dot head stub prints as a 1-2 dot bump
-# (reads as a defect), 6 dots shrink din7991 1.35% below master. The print test settles the stub
-# and the 3-dot side axis, which leaves a 2.5-dot nub past the bar of edge-on washers (din988).
+# (reads as a defect), 6 dots shrink din7991 1.35% below the old 8%/4 mm rule. The print test
+# settles the stub# and the 3-dot side axis, which leaves a 2.5-dot nub past the bar of edge-on washers (din988).
 CENTER_OVERHANG_DOTS = 3.0  # side-view axis at both ends; the cross of a plain head view
 HEAD_STUB_DOTS = 5.0  # the four head-view stubs of a simplified drawing, from the outline
 # Between the geometric ends of the facing centre lines; their round caps print 0.75 dot into

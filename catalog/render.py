@@ -60,10 +60,13 @@ SOLID_COLOR = (0, 0, 0)
 
 # Centre-line lengths in printed dots, measured 2026-12-15: a 4 mm gap ran the head view's centre
 # line into the side-view axis on 71 of 125 drawings; a 3-dot head stub prints as a 1-2 dot bump
-# (reads as a defect), 6 dots shrink din7991 1.35% below master. The print test settles the stub.
+# (reads as a defect), 6 dots shrink din7991 1.35% below master. The print test settles the stub
+# and the 3-dot side axis, which leaves a 2.5-dot nub past the bar of edge-on washers (din988).
 CENTER_OVERHANG_DOTS = 3.0  # side-view axis at both ends; the cross of a plain head view
 HEAD_STUB_DOTS = 5.0  # the four head-view stubs of a simplified drawing, from the outline
-VIEW_CLEARANCE_DOTS = 6.0  # white between the two views' facing centre-line tips
+# Between the geometric ends of the facing centre lines; their round caps print 0.75 dot into
+# it from each side, so about 4.5 dots of white show.
+VIEW_CLEARANCE_DOTS = 6.0
 
 _PEN_SOLVE_TOLERANCE_MM = 1e-9
 _PEN_SOLVE_MAX_STEPS = 50
@@ -146,7 +149,8 @@ def _solve_visible_pen(extent) -> tuple[float, int]:
 
     A dot's length in drawing units depends on the pen, and the pen on the extent, so the pair
     is solved by fixed-point iteration from the extent without dot lengths. Returns the pen and
-    the number of steps; raises if the dot lengths alone keep the drawing from fitting the slot.
+    the number of steps; raises if it has not converged in _PEN_SOLVE_MAX_STEPS steps, which
+    with today's dot lengths happens only when they alone outgrow the slot.
     """
     pen = _pen_for_extent(*extent(0.0))
     for step in range(1, _PEN_SOLVE_MAX_STEPS + 1):

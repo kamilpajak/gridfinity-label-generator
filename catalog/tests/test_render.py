@@ -719,6 +719,29 @@ def test_white_between_the_views_centre_line_tips_is_the_clearance_in_dots(tmp_p
                                                                  abs=_DOT_TOLERANCE)
 
 
+# din7991's viewBox on master, before lengths in dots. Measured 2026-12-15 over all 125 drawings:
+# it has the least room in the slot (-1.35% with 6-dot head stubs, +0.11% with 5).
+_DIN7991_MASTER_VIEW_BOX = (106.792, 36.292)
+
+
+def _slot_scale(width: float, height: float) -> float:
+    return min(_SLOT_W_MM / width, _SLOT_H_MM / height)
+
+
+def test_tightest_simplified_drawing_prints_no_smaller_than_on_master(tmp_path: Path):
+    from catalog.build_catalog import _load_dimensions
+    from catalog.models._registry import build_part, simplified_views
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    entry = _load_dimensions("catalog/dimensions")["din7991"]
+    out = tmp_path / "din7991.svg"
+    render_two_views(build_part(entry["family"], entry["shape"]),
+                     preset_for_hardware_type(entry["hardwareType"]), str(out),
+                     views=simplified_views(entry["family"], entry["shape"]))
+
+    assert _slot_scale(*_view_box(out.read_text())) >= _slot_scale(*_DIN7991_MASTER_VIEW_BOX)
+
+
 def _enters(segment, box) -> bool:
     # Every Center segment is horizontal or vertical, so it is its own bounding box.
     (x0, y0), (x1, y1) = segment[0], segment[-1]

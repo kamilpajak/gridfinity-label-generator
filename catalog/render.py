@@ -58,11 +58,11 @@ HIDDEN_COLOR = (0, 0, 0)
 CENTERLINE_COLOR = (0, 0, 0)
 SOLID_COLOR = (0, 0, 0)
 
-# Centre-line lengths in printed dots. Measured 2026-12-15: a 4 mm gap of drawing ran the head
-# view's centre line into the side-view axis on 71 of 125 drawings, and a 3-dot head stub printed
-# as a 1-2 dot bump on the circle (reads as a defect); the print test settles HEAD_STUB_DOTS.
+# Centre-line lengths in printed dots, measured 2026-12-15: a 4 mm gap ran the head view's centre
+# line into the side-view axis on 71 of 125 drawings; a 3-dot head stub prints as a 1-2 dot bump
+# (reads as a defect), 6 dots shrink din7991 1.35% below master. The print test settles the stub.
 CENTER_OVERHANG_DOTS = 3.0  # side-view axis at both ends; the cross of a plain head view
-HEAD_STUB_DOTS = 6.0  # the four head-view stubs of a simplified drawing, from the outline
+HEAD_STUB_DOTS = 5.0  # the four head-view stubs of a simplified drawing, from the outline
 VIEW_CLEARANCE_DOTS = 6.0  # white between the two views' facing centre-line tips
 
 _PEN_SOLVE_TOLERANCE_MM = 1e-9

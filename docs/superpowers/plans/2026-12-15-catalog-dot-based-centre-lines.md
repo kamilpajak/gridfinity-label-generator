@@ -34,7 +34,7 @@
 
 - Replace `_CENTER_EXT_FRAC` / `_CENTER_MIN_EXT_MM` with:
   - `CENTER_OVERHANG_DOTS = 3.0`: how far a centre line runs past the outline (side-view axis at both ends; the full cross of a head/face view without simplified views).
-  - `HEAD_STUB_DOTS = 6.0`: length of the four head-view stubs of a simplified drawing (they start at the outline). Pending the print test, which compares stubs, a full cross and no head-view lines.
+  - `HEAD_STUB_DOTS = 5.0`: length of the four head-view stubs of a simplified drawing (they start at the outline). Pending the print test, which compares stubs, a full cross and no head-view lines. The stub also sets the head view's side of the gap, so a simplified drawing's gap is 5 + 3 + 6 = 14 dots, not the 12 measured above. At 6 dots (15-dot gap) 9 of the 19 simplified drawings print smaller than on master (din7991 -1.35 %), against Review Focus 4; at 5 dots none does (din7991 +0.11 %).
   - `VIEW_CLEARANCE_DOTS = 6.0`: white between the tip of the head view's right-hand centre line and the tip of the side view's left-hand axis.
 - The gap between the views is no longer a parameter in drawing millimetres: it is (front-view right overhang) + (side-view left overhang) + `VIEW_CLEARANCE_DOTS`, in printed dots. Remove the `gap_mm` parameter of `render_two_views` (no caller passes it).
 - The pens are solved from the drawing's total extent, which now contains lengths given in dots, and a dot's length in drawing millimetres depends on the pen: solve the pair by fixed-point iteration (start from the extent without dot lengths, iterate until the visible pen changes by less than 1e-9 mm, raise if it does not converge in 50 steps). Rounding of the pens stays as today.

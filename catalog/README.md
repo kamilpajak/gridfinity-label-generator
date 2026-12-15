@@ -101,7 +101,8 @@ in the dict are projected as they are, with hidden lines.
 The head view draws the drive mark sized for print as decided in
 `docs/superpowers/specs/2026-12-13-head-view-drive-marks.md`: a slot, cross or hexalobular
 mark as a filled black shape with no outline on its own `Solid` layer, a hexagon socket as
-an outline on `Visible`. Its centre lines are only four stubs outside the head circle.
+an outline on `Visible`. Its centre lines are only four stubs outside the head circle,
+`HEAD_STUB_DOTS` long.
 Departures from Table 1 are listed in `catalog/ISO6410-DEVIATIONS.md`.
 
 **Families without simplified views keep build123d's default `look_at`,** which tilts and
@@ -142,14 +143,29 @@ just over one long dash squeezes a whole period into it and its dashes run as
 short as 0.4 of nominal, which is a far smaller lie than a solid line. 8 arms of
 750 are now solid, and no segment exceeds the fitter's worst-case stretch.
 
+**Centre-line overhang and the gap between the views are lengths in printed dots**
+(`CENTER_OVERHANG_DOTS`, `HEAD_STUB_DOTS`, `VIEW_CLEARANCE_DOTS` in `catalog/render.py`),
+like the pens. The overhang used to be 8% of the largest view (at least 1.5mm) and the
+gap a fixed 4mm of drawing, so on the reference slot they printed at 5.6-11.6 dots and
+5-31 dots, and on 71 of 125 drawings the head view's centre line ran into the side-view
+axis (on 25 into the head circle). The gap is now the two facing overhangs plus
+`VIEW_CLEARANCE_DOTS` of white. A dot's length in drawing units depends on the pen and
+the pen on the drawing's extent, which now holds these lengths, so `_solve_visible_pen`
+solves the pair by fixed-point iteration. Against master every drawing prints larger in
+the reference slot: min +0.11% (din7991), median +9.38%, max +34.74% (din472, a small
+part whose 4mm gap was a fifth of its width). `catalog/tests/test_centre_lines.py`
+guards the gap on every committed drawing.
+
 **The view box hugs the drawing — no margin.** The whole box is scaled into a
 fixed slot on the label, so any padding baked into the SVG comes straight out of
 the drawing's own size. Spacing around the image belongs to whoever places it
 (the label's constraint solver already keeps the image clear of the text). With
 the former 2mm margin the geometry filled only 72-88% of the box (measured
-against legacy rasters, which are cropped to the ink and fill 99-100%); it now
-fills 86-93%, the rest being the centerline overhang. The exporter still pads by
-half a line width so the outermost stroke is not clipped.
+against legacy rasters, which are cropped to the ink and fill 99-100%). Along the
+axis that sets the scale it now fills 93.5-94.7% (84.0-91.5% before the centre lines
+were set in dots, both measured 2026-12-15 over all 125 drawings); the rest is the
+centre-line overhang at each end and the half line width the exporter pads by so the
+outermost stroke is not clipped.
 
 Not done, and why: dropping the hidden layer on dense drawings was considered,
 but a 1-bit print simulation over all 125 drawings (erode twice, count surviving

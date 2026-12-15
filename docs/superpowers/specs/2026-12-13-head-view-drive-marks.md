@@ -53,12 +53,17 @@ kept in this spec for a later feature: a per-label drive choice (not stated / PH
 ## Centre lines in the head view
 
 In the head view the centre lines are drawn only outside the head circle: four short
-stubs that overhang the circle by the usual centre-line extension. A centre line running
-through the head crossed the mark and turned the × and the slot into an eight-armed
-asterisk on the label. The side view keeps its full centre line.
+stubs, `HEAD_STUB_DOTS` long from the circle (`catalog/render.py`; its comment gives why
+they are longer than the side-view overhang). A centre line running through the head
+crossed the mark and turned the × and the slot into an eight-armed asterisk on the label.
+The side view keeps its full centre line.
+
+The stub length is a pending choice: the print test compares the stubs with a full cross
+and with no head-view centre lines, and settles it.
 
 ## Sizes on the default label
 
 Head diameters of the 19 driven-screw drawings, in printed dots on the default label
-(12 mm tape, 35 mm long, no QR code): min 27.1, median 37.6, max 48.5. At the median a
-slot band is 6.0 dots wide and a cross bar 21 dots long.
+(12 mm tape, 35 mm long, no QR code), measured 2026-12-15 with the centre lines in
+printed dots: min 27.4, median 39.2, max 49.0. At the median a slot band is 6.3 dots wide
+and a cross bar 22 dots long.

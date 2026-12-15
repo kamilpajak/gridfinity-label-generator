@@ -140,21 +140,26 @@ dash. Rounding the repeat count without a floor also collapsed arms up to 1.8
 long dashes, which drew 338 of the 750 axes as one continuous line — the wrong
 line type, reading as an edge. Forcing the chain on costs rhythm instead: an arm
 just over one long dash squeezes a whole period into it and its dashes run as
-short as 0.4 of nominal, which is a far smaller lie than a solid line. 8 arms of
-750 are now solid, and no segment exceeds the fitter's worst-case stretch.
+short as 0.4 of nominal, which is a far smaller lie than a solid line. 110 of the
+674 arms outside the head-view stubs are solid (measured 2026-12-15), all shorter
+than one long dash, and no segment exceeds the fitter's worst-case stretch. A
+chain gap under about 1.5 dots prints closed anyway: the round cap of each dash
+reaches 0.75 dot into it.
 
 **Centre-line overhang and the gap between the views are lengths in printed dots**
 (`CENTER_OVERHANG_DOTS`, `HEAD_STUB_DOTS`, `VIEW_CLEARANCE_DOTS` in `catalog/render.py`),
 like the pens. The overhang used to be 8% of the largest view (at least 1.5mm) and the
 gap a fixed 4mm of drawing, so on the reference slot they printed at 5.6-11.6 dots and
 5-31 dots, and on 71 of 125 drawings the head view's centre line ran into the side-view
-axis (on 25 into the head circle). The gap is now the two facing overhangs plus
-`VIEW_CLEARANCE_DOTS` of white. A dot's length in drawing units depends on the pen and
-the pen on the drawing's extent, which now holds these lengths, so `_solve_visible_pen`
-solves the pair by fixed-point iteration. Against master every drawing prints larger in
-the reference slot: min +0.11% (din7991), median +9.38%, max +34.74% (din472, a small
-part whose 4mm gap was a fifth of its width). `catalog/tests/test_centre_lines.py`
-guards the gap on every committed drawing.
+axis (on 25 into the head view). The gap is now the two facing overhangs plus
+`VIEW_CLEARANCE_DOTS`, measured between the geometric line ends; the round caps print
+0.75 dot into it from each side, so about 4.5 dots of white show. A dot's length in
+drawing units depends on the pen and the pen on the drawing's extent, which now holds
+these lengths, so `_solve_visible_pen` solves the pair by fixed-point iteration. Compared
+with the previous rule (8% overhang, 4mm gap), every drawing prints larger in the
+reference slot (measured 2026-12-15): min +0.11% (din7991), median +9.38%, max +34.67%
+(din472, a small part whose 4mm gap was a fifth of its width).
+`catalog/tests/test_centre_lines.py` guards the gap on every committed drawing.
 
 **The view box hugs the drawing — no margin.** The whole box is scaled into a
 fixed slot on the label, so any padding baked into the SVG comes straight out of

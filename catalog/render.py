@@ -57,8 +57,20 @@ CENTER_DOTS = 1.5
 HIDDEN_COLOR = (0, 0, 0)
 CENTERLINE_COLOR = (0, 0, 0)
 SOLID_COLOR = (0, 0, 0)
-_CENTER_EXT_FRAC = 0.08  # overhang past the outline, as a fraction of view size
-_CENTER_MIN_EXT_MM = 1.5  # floor so small drawings still get a visible overhang
+
+# Centre-line lengths in printed dots, measured 2026-12-15: a 4 mm gap ran the head view's centre
+# line into the side-view axis on 71 of 125 drawings; a 3-dot head stub prints as a 1-2 dot bump
+# (reads as a defect), 6 dots shrink din7991 1.35% below the old 8%/4 mm rule. The print test
+# settles the stub and the 3-dot side axis, which leaves a 2.5-dot nub past the bar of edge-on
+# washers (din988).
+CENTER_OVERHANG_DOTS = 3.0  # side-view axis at both ends; the cross of a plain head view
+HEAD_STUB_DOTS = 5.0  # the four head-view stubs of a simplified drawing, from the outline
+# Between the geometric ends of the facing centre lines; their round caps print 0.75 dot into
+# it from each side, so about 4.5 dots of white show.
+VIEW_CLEARANCE_DOTS = 6.0
+
+_PEN_SOLVE_TOLERANCE_MM = 1e-9
+_PEN_SOLVE_MAX_STEPS = 50
 
 # Chain-line pattern for the symmetry axes, in printed dots like the weights, so
 # the axes read the same on every drawing. These are what the previous absolute
@@ -109,8 +121,8 @@ def dots_to_drawing_mm(dots: float, visible_weight_mm: float) -> float:
     return dots * visible_weight_mm / VISIBLE_DOTS
 
 
-def _weights_for_geometry(width_mm: float, height_mm: float) -> tuple[float, float, float]:
-    """Visible, hidden and centerline weights for a drawing of the given size.
+def _pen_for_extent(width_mm: float, height_mm: float) -> float:
+    """Unrounded visible pen that prints VISIBLE_DOTS for a drawing of the given size.
 
     The app fits the drawing into the slot contain-style, so the binding axis is
     whichever of `slotW/w` and `slotH/h` is smaller — solve both and take the
@@ -119,16 +131,56 @@ def _weights_for_geometry(width_mm: float, height_mm: float) -> tuple[float, flo
     the `slot − target` in the denominator rather than plain `slot`.
     """
     target = VISIBLE_DOTS * _DOT_MM
-    visible = round(
-        max(
-            target * width_mm / (LABEL_SLOT_W_MM - target),
-            target * height_mm / (LABEL_SLOT_H_MM - target),
-        ),
-        4,
+    return max(
+        target * width_mm / (LABEL_SLOT_W_MM - target),
+        target * height_mm / (LABEL_SLOT_H_MM - target),
     )
+
+
+def _weights_for_geometry(width_mm: float, height_mm: float) -> tuple[float, float, float]:
+    """Visible, hidden and centerline weights for a drawing of the given size."""
+    visible = round(_pen_for_extent(width_mm, height_mm), 4)
     hidden = round(visible * HIDDEN_DOTS / VISIBLE_DOTS, 4)
     center = round(visible * CENTER_DOTS / VISIBLE_DOTS, 4)
     return visible, hidden, center
+
+
+def _solve_visible_pen(extent) -> tuple[float, int]:
+    """Unrounded visible pen of a drawing whose `extent(pen)` -> (w, h) holds lengths in dots.
+
+    A dot's length in drawing units depends on the pen, and the pen on the extent, so the pair
+    is solved by fixed-point iteration from the extent without dot lengths. Returns the pen and
+    the number of steps; raises if it has not converged in _PEN_SOLVE_MAX_STEPS steps, which
+    with today's dot lengths happens only when they alone outgrow the slot.
+    """
+    pen = _pen_for_extent(*extent(0.0))
+    for step in range(1, _PEN_SOLVE_MAX_STEPS + 1):
+        next_pen = _pen_for_extent(*extent(pen))
+        if abs(next_pen - pen) < _PEN_SOLVE_TOLERANCE_MM:
+            return next_pen, step
+        pen = next_pen
+    raise ValueError(f"pen solve did not converge in {_PEN_SOLVE_MAX_STEPS} steps")
+
+
+@dataclass(frozen=True)
+class _Layout:
+    front_ext: float  # how far the head view's centre lines reach past its outline
+    side_ext: float  # how far the side-view axis reaches past its outline
+    gap: float  # from the head view's outline to the side view's outline
+    width: float
+    height: float
+
+
+def _layout(front_bbox, side_bbox, front_dots: float, visible_weight_mm: float) -> _Layout:
+    """Centre-line lengths, view gap and total extent of a drawing drawn with the given pen."""
+    front_ext = dots_to_drawing_mm(front_dots, visible_weight_mm)
+    side_ext = dots_to_drawing_mm(CENTER_OVERHANG_DOTS, visible_weight_mm)
+    gap = front_ext + side_ext + dots_to_drawing_mm(VIEW_CLEARANCE_DOTS, visible_weight_mm)
+    width = (front_ext + (front_bbox[2] - front_bbox[0]) + gap
+             + (side_bbox[2] - side_bbox[0]) + side_ext)
+    height = max(front_bbox[3] + front_ext, side_bbox[3]) - min(front_bbox[1] - front_ext,
+                                                                 side_bbox[1])
+    return _Layout(front_ext, side_ext, gap, width, height)
 
 
 def _simplify(points, tolerance):
@@ -329,7 +381,7 @@ def _check_mark_fits_head(mark, head_bbox) -> None:
             f"drive mark head_d {mark.head_d} does not match the drawn head view width {width:.4f}")
 
 
-def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 4.0,
+def render_two_views(part, preset: CameraPreset, out_path: str,
                      views: SimplifiedViews | None = None) -> None:
     """Project `part` into a front and a side view and write them as one SVG.
 
@@ -358,38 +410,38 @@ def render_two_views(part, preset: CameraPreset, out_path: str, gap_mm: float = 
     if mark is not None:
         _check_mark_fits_head(mark, front_bbox)
     side_bbox0 = _edges_bbox(v_side + h_side)
-    # Place the side view to the right of the front view with a fixed gap.
-    dx = (front_bbox[2] + gap_mm) - side_bbox0[0]
+
+    # Centre-line lengths and the gap are in printed dots, so the pen is solved with them.
+    front_dots = HEAD_STUB_DOTS if views is not None else CENTER_OVERHANG_DOTS
+
+    def extent(pen):
+        drawn = _layout(front_bbox, side_bbox0, front_dots, pen)
+        return drawn.width, drawn.height
+
+    pen, _ = _solve_visible_pen(extent)
+    visible_weight, hidden_weight, center_weight = _weights_for_geometry(*extent(pen))
+    layout = _layout(front_bbox, side_bbox0, front_dots, visible_weight)
+
+    # Place the side view to the right of the front view, one gap away.
+    dx = (front_bbox[2] + layout.gap) - side_bbox0[0]
     move = Location((dx, 0, 0))
     v_side = [move * e for e in v_side]
     h_side = [move * e for e in h_side]
     side_bbox = _edges_bbox(v_side + h_side)
 
     # Centerlines: a full cross on the circular face view, a single axis on the
-    # profile view. A single overhang, scaled to the largest span across both
-    # views, keeps the extension length consistent between them.
+    # profile view.
     #
     # Placement uses each view's bounding-box center as the symmetry center. That
     # is exact for the axisymmetric parts this catalog draws (washers); a future
     # non-symmetric family would need its axis passed in explicitly rather than
     # inferred from the bbox.
-    fw, fh = front_bbox[2] - front_bbox[0], front_bbox[3] - front_bbox[1]
-    sw, sh = side_bbox[2] - side_bbox[0], side_bbox[3] - side_bbox[1]
-    ext = round(max(_CENTER_MIN_EXT_MM, _CENTER_EXT_FRAC * max(fw, fh, sw, sh)), 2)
     if views is not None:
-        center_coords = _head_view_stubs(front_bbox, ext)
+        center_coords = _head_view_stubs(front_bbox, layout.front_ext)
     else:
-        center_coords = _centerline_coords(front_bbox, ext, cross=True)
-    center_coords += _centerline_coords(side_bbox, ext, cross=False)
-
-    # Everything the drawing occupies: both views plus the centerline overhang.
-    geometry_width = (side_bbox[2] + ext) - (front_bbox[0] - ext)
-    geometry_height = max(front_bbox[3] + ext, side_bbox[3]) - min(
-        front_bbox[1] - ext, side_bbox[1]
-    )
-    visible_weight, hidden_weight, center_weight = _weights_for_geometry(
-        geometry_width, geometry_height
-    )
+        center_coords = _centerline_coords(front_bbox, layout.front_ext, cross=True)
+    center_coords += _centerline_coords(side_bbox, layout.side_ext, cross=False)
+    geometry_width, geometry_height = layout.width, layout.height
 
     centerlines = [
         Polyline((a[0], a[1], 0), (b[0], b[1], 0))

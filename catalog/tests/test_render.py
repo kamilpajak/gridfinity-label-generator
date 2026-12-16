@@ -436,13 +436,19 @@ def test_simplified_render_has_no_hidden_group(tmp_path: Path):
     assert {"Visible", "Center", "Solid"} <= _layer_ids(svg)
 
 
+def _simplified_gap_mm(svg_text: str) -> float:
+    from catalog.render import CENTER_OVERHANG_DOTS, HEAD_STUB_DOTS, VIEW_CLEARANCE_DOTS
+
+    return (HEAD_STUB_DOTS + CENTER_OVERHANG_DOTS + VIEW_CLEARANCE_DOTS) * _dot_mm(svg_text)
+
+
 def test_side_symbols_are_drawn_once_on_visible_shifted_with_the_side_view(tmp_path: Path):
     from catalog.views import side_segment
 
     symbol = side_segment(CHEESE["k"], 2.0, 0.0, 2.0)
     svg = _simplified_svg(tmp_path, CHEESE, side_symbols=(symbol,))
-    # Head view spans x in [-dk/2, dk/2]; the side view starts gap_mm later at u = -k.
-    shift = CHEESE["dk"] / 2 + 4.0 + CHEESE["k"]
+    # Head view spans x in [-dk/2, dk/2]; the side view starts one gap later at u = -k.
+    shift = CHEESE["dk"] / 2 + _simplified_gap_mm(svg) + CHEESE["k"]
     expected = [(u + shift, v) for u, v in symbol]
 
     def is_symbol(points):
@@ -457,7 +463,7 @@ def test_side_part_is_projected_in_place_of_part(tmp_path: Path):
     longer = {**CHEESE, "length": 50.0}
     svg = _simplified_svg(tmp_path, CHEESE, side_part=_uncut(longer))
 
-    shift = CHEESE["dk"] / 2 + 4.0 + CHEESE["k"]
+    shift = CHEESE["dk"] / 2 + _simplified_gap_mm(svg) + CHEESE["k"]
     xs = [x for pts in _polylines(_layer(svg, "Visible")) for x, _ in pts]
     assert max(xs) == pytest.approx(shift + longer["length"], abs=1e-3)
 
@@ -527,7 +533,7 @@ def test_head_view_centre_lines_stay_outside_the_head_circle(tmp_path: Path):
 
 def test_side_view_centre_line_still_crosses_the_side_view(tmp_path: Path):
     svg = _simplified_svg(tmp_path, CHEESE)
-    side_start = CHEESE["dk"] / 2 + 4.0
+    side_start = CHEESE["dk"] / 2 + _simplified_gap_mm(svg)
     side_end = side_start + CHEESE["k"] + CHEESE["length"]
     middle = (side_start + side_end) / 2
 
@@ -615,3 +621,157 @@ def test_hexalobular_is_a_filled_solid_path_with_a_lobe_up_in_the_image(tmp_path
 def test_a_mark_for_another_head_diameter_is_refused(tmp_path: Path, head_d):
     with pytest.raises(ValueError, match="head_d"):
         _mark_svg(tmp_path, "slot", head_d=head_d)
+
+
+# --- Centre lines and the gap between the views, in printed dots ---
+
+_DOT_TOLERANCE = 0.01
+
+
+def _render(tmp_path: Path, kind: str) -> str:
+    return _simplified_svg(tmp_path, CHEESE) if kind == "simplified" else _ring_svg(20.0, tmp_path)
+
+
+def _box(points) -> tuple[float, float, float, float]:
+    xs, ys = [x for x, _ in points], [y for _, y in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _two_views(svg_text: str):
+    """Outline box of the head and of the side view, and the Center segments of each.
+
+    The views are told apart by the white between them: their Visible shapes cover two
+    separate spans of x, and each Center segment belongs to the span its middle is nearer.
+    """
+    shapes = _polylines(_layer(svg_text, "Visible"))
+    spans = sorted((min(x for x, _ in s), max(x for x, _ in s)) for s in shapes)
+    merged = [list(spans[0])]
+    for lo, hi in spans[1:]:
+        if lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    assert len(merged) == 2
+    split = (merged[0][1] + merged[1][0]) / 2
+
+    def middle_x(segment):
+        return (segment[0][0] + segment[-1][0]) / 2
+
+    centre = _polylines(_layer(svg_text, "Center"))
+    return (_box([p for s in shapes for p in s if p[0] < split]),
+            _box([p for s in shapes for p in s if p[0] > split]),
+            [s for s in centre if middle_x(s) < split],
+            [s for s in centre if middle_x(s) > split])
+
+
+@pytest.mark.parametrize("kind", ["simplified", "plain"])
+def test_side_view_axis_overhangs_both_ends_by_the_overhang_in_dots(tmp_path: Path, kind):
+    from catalog.render import CENTER_OVERHANG_DOTS
+
+    svg = _render(tmp_path, kind)
+    _, side, _, side_axis = _two_views(svg)
+    xs = [x for s in side_axis for x, _ in s]
+
+    dot = _dot_mm(svg)
+    assert (side[0] - min(xs)) / dot == pytest.approx(CENTER_OVERHANG_DOTS, abs=_DOT_TOLERANCE)
+    assert (max(xs) - side[2]) / dot == pytest.approx(CENTER_OVERHANG_DOTS, abs=_DOT_TOLERANCE)
+
+
+def test_head_view_cross_overhangs_the_outline_by_the_overhang_in_dots(tmp_path: Path):
+    from catalog.render import CENTER_OVERHANG_DOTS
+
+    svg = _render(tmp_path, "plain")
+    front, _, cross, _ = _two_views(svg)
+    xmin, ymin, xmax, ymax = _box([p for s in cross for p in s])
+
+    dot = _dot_mm(svg)
+    overhangs = [front[0] - xmin, front[1] - ymin, xmax - front[2], ymax - front[3]]
+    assert [o / dot for o in overhangs] == pytest.approx([CENTER_OVERHANG_DOTS] * 4,
+                                                         abs=_DOT_TOLERANCE)
+
+
+def test_head_view_stubs_run_the_stub_length_in_dots_from_the_outline(tmp_path: Path):
+    from catalog.render import HEAD_STUB_DOTS
+
+    svg = _render(tmp_path, "simplified")
+    front, _, stubs, _ = _two_views(svg)
+    xmin, ymin, xmax, ymax = _box([p for s in stubs for p in s])
+
+    dot = _dot_mm(svg)
+    assert len(stubs) == 4
+    assert [math.dist(s[0], s[-1]) / dot for s in stubs] == pytest.approx(
+        [HEAD_STUB_DOTS] * 4, abs=_DOT_TOLERANCE)
+    overhangs = [front[0] - xmin, front[1] - ymin, xmax - front[2], ymax - front[3]]
+    assert [o / dot for o in overhangs] == pytest.approx([HEAD_STUB_DOTS] * 4,
+                                                         abs=_DOT_TOLERANCE)
+
+
+@pytest.mark.parametrize("kind", ["simplified", "plain"])
+def test_white_between_the_views_centre_line_tips_is_the_clearance_in_dots(tmp_path: Path, kind):
+    from catalog.render import VIEW_CLEARANCE_DOTS
+
+    svg = _render(tmp_path, kind)
+    _, _, head, side_axis = _two_views(svg)
+    head_tip = max(x for s in head for x, _ in s)
+    side_tip = min(x for s in side_axis for x, _ in s)
+
+    assert (side_tip - head_tip) / _dot_mm(svg) == pytest.approx(VIEW_CLEARANCE_DOTS,
+                                                                 abs=_DOT_TOLERANCE)
+
+
+# din7991's viewBox on master, before lengths in dots. Measured 2026-12-15 over all 125 drawings:
+# it has the least room in the slot (-1.35% with 6-dot head stubs, +0.11% with 5).
+_DIN7991_MASTER_VIEW_BOX = (106.792, 36.292)
+
+
+def _slot_scale(width: float, height: float) -> float:
+    return min(_SLOT_W_MM / width, _SLOT_H_MM / height)
+
+
+def test_tightest_simplified_drawing_prints_no_smaller_than_on_master(tmp_path: Path):
+    from catalog.build_catalog import _load_dimensions
+    from catalog.models._registry import build_part, simplified_views
+    from catalog.render import render_two_views, preset_for_hardware_type
+
+    entry = _load_dimensions("catalog/dimensions")["din7991"]
+    out = tmp_path / "din7991.svg"
+    render_two_views(build_part(entry["family"], entry["shape"]),
+                     preset_for_hardware_type(entry["hardwareType"]), str(out),
+                     views=simplified_views(entry["family"], entry["shape"]))
+
+    assert _slot_scale(*_view_box(out.read_text())) >= _slot_scale(*_DIN7991_MASTER_VIEW_BOX)
+
+
+def _enters(segment, box) -> bool:
+    # Every Center segment is horizontal or vertical, so it is its own bounding box.
+    (x0, y0), (x1, y1) = segment[0], segment[-1]
+    return (min(x0, x1) < box[2] and max(x0, x1) > box[0]
+            and min(y0, y1) < box[3] and max(y0, y1) > box[1])
+
+
+@pytest.mark.parametrize("kind", ["simplified", "plain"])
+def test_no_centre_line_enters_the_other_view(tmp_path: Path, kind):
+    front, side, head, side_axis = _two_views(_render(tmp_path, kind))
+
+    assert not any(_enters(s, side) for s in head)
+    assert not any(_enters(s, front) for s in side_axis)
+
+
+@pytest.mark.parametrize("kind", ["simplified", "plain"])
+def test_pens_print_their_dots_with_lengths_given_in_dots(tmp_path: Path, kind):
+    from catalog.render import CENTER_DOTS, VISIBLE_DOTS
+
+    svg = _render(tmp_path, kind)
+
+    assert _printed_dots(svg, "Visible") == pytest.approx(VISIBLE_DOTS, abs=_DOT_TOLERANCE)
+    assert _printed_dots(svg, "Center") == pytest.approx(CENTER_DOTS, abs=_DOT_TOLERANCE)
+
+
+def test_pen_solve_raises_when_the_dot_lengths_alone_outgrow_the_slot(tmp_path: Path,
+                                                                     monkeypatch):
+    from catalog import render
+
+    monkeypatch.setattr(render, "VIEW_CLEARANCE_DOTS", 1000.0)
+
+    with pytest.raises(ValueError, match="converge"):
+        _ring_svg(20.0, tmp_path)

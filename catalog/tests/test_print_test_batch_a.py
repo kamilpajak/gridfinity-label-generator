@@ -1,13 +1,14 @@
-import hashlib
 import json
 import math
 import re
+import statistics
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 from catalog.drive_marks import DriveMark
+from catalog import render
 from catalog.qa import print_test_batch_a as batch
 from catalog.render import PRINT_DPI, dots_to_drawing_mm
 
@@ -24,6 +25,8 @@ SHIPPED_ORDER = [
 ]
 THREAD_DRAWINGS = ["iso7045", "iso4762", "din916", "iso7379"]
 MARKS = ["slot", "cross", "hex_socket", "hexalobular"]
+MARK_GROUPS = [4, 5, 6]
+CENTRE_LINES = {4: "stubs", 5: "full cross", 6: "none"}
 
 
 @pytest.fixture(scope="module")
@@ -70,12 +73,12 @@ def test_build_writes_one_strip_index_and_one_svg_per_cell_and_nothing_else(buil
     assert sorted(p.name for p in out.iterdir()) == sorted(cells + ["index.json"])
 
 
-def test_the_strip_has_five_groups_numbered_by_their_bars(built):
+def test_the_strip_has_six_groups_numbered_by_their_bars(built):
     _, index = built
 
-    assert [g["bars"] for g in index["groups"]] == [1, 2, 3, 4, 5]
+    assert [g["bars"] for g in index["groups"]] == [1, 2, 3, 4, 5, 6]
     assert [g["layout"] for g in index["groups"]] == [
-        "fit", "fit", "fit", "true size", "true size"]
+        "fit", "fit", "fit", "true size", "true size", "true size"]
     assert all(g["label"] and g["columns"] for g in index["groups"])
     for group in index["groups"]:
         assert [col["column"] for col in group["columns"]] == list(
@@ -113,6 +116,35 @@ def test_group_1_cells_are_the_served_drawings_byte_for_byte(built):
     for cell in _cells(_group(index, 1)):
         served = (SERVED / f"{cell['drawing']}.svg").read_bytes()
         assert (out / cell["svg"]).read_bytes() == served, cell["svg"]
+
+
+def _slot_scale(svg_text: str) -> float:
+    _, _, w, h = _view_box(svg_text)
+    return min(SLOT_W_MM / w, SLOT_H_MM / h)
+
+
+def test_group_1_cells_record_the_printed_head_measured_on_the_served_drawing(built):
+    _, index = built
+
+    for cell in _cells(_group(index, 1)):
+        svg = (SERVED / f"{cell['drawing']}.svg").read_text()
+        head = next(el for el in _layer(svg, "Visible") if el.tag.rsplit("}", 1)[-1] == "path")
+        xs = [x for x, _ in _points(head.get("d"))]
+        measured = (max(xs) - min(xs)) * _slot_scale(svg) / DOT_MM
+        assert cell["head_dots"] == pytest.approx(measured, abs=0.05), cell["drawing"]
+
+
+def test_mark_heads_are_the_smallest_and_the_median_printed_head_of_group_1(built):
+    _, index = built
+    heads = {cell["drawing"]: cell["head_dots"] for cell in _cells(_group(index, 1))}
+    smallest, median = min(heads.values()), statistics.median_low(heads.values())
+
+    assert index["mark_heads"] == {
+        "smallest": {"head_dots": smallest,
+                     "drawings": sorted(s for s, d in heads.items() if d == smallest)},
+        "median": {"head_dots": median,
+                   "drawings": sorted(s for s, d in heads.items() if d == median)},
+    }
 
 
 @pytest.mark.parametrize("bars, pen", [(2, 1.5), (3, 2.0)])
@@ -171,24 +203,32 @@ def test_every_fitted_pair_fits_the_tape_height_with_half_a_millimetre_between(b
         assert sum(heights) + 0.5 <= SLOT_H_MM, col
 
 
-@pytest.mark.parametrize("bars", [4, 5])
-def test_mark_groups_hold_one_mark_per_column_small_head_on_top(built, bars):
+@pytest.mark.parametrize("bars", MARK_GROUPS)
+def test_mark_groups_hold_one_mark_per_column_smallest_head_on_top_median_below(built, bars):
     _, index = built
-    group = _group(index, bars)
+    small = index["mark_heads"]["smallest"]["head_dots"]
+    median = index["mark_heads"]["median"]["head_dots"]
 
     assert [(col["top"]["drawing"], col["top"]["head_dots"],
              col["bottom"]["drawing"], col["bottom"]["head_dots"])
-            for col in group["columns"]] == [(kind, 27.1, kind, 38.0) for kind in MARKS]
+            for col in _group(index, bars)["columns"]] == [
+        (kind, small, kind, median) for kind in MARKS]
 
 
-def test_group_5_names_the_full_cross_in_its_label_and_every_variant(built):
+@pytest.mark.parametrize("bars, lines, dots, note", [
+    (4, "stubs", render.HEAD_STUB_DOTS, "centre-line stubs"),
+    (5, "full cross", render.CENTER_OVERHANG_DOTS, "full centre-line cross"),
+    (6, "none", None, "no head-view centre lines"),
+])
+def test_mark_groups_name_their_centre_lines_in_the_label_and_every_variant(
+        built, bars, lines, dots, note):
     _, index = built
-    group = _group(index, 5)
+    group = _group(index, bars)
 
-    assert "full centre-line cross" in group["label"]
+    assert (group["centre_lines"], group["centre_line_dots"]) == (lines, dots)
+    assert note in group["label"]
     for cell in _cells(group):
-        assert cell["variant"] == f"head {cell['head_dots']} dots, full centre-line cross"
-    assert all("cross" not in cell["variant"] for cell in _cells(_group(index, 4)))
+        assert cell["variant"] == f"head {cell['head_dots']:.1f} dots, {note}"
 
 
 def _points(path_d: str) -> list[tuple[float, float]]:
@@ -202,22 +242,23 @@ def _head_radius_mm(svg_text: str) -> float:
     return max(math.hypot(x, y) for p in paths for x, y in _points(p.get("d")))
 
 
-@pytest.mark.parametrize("bars", [4, 5])
+@pytest.mark.parametrize("bars", MARK_GROUPS)
 def test_mark_cells_keep_their_true_size_with_the_head_circle_in_printed_dots(built, bars):
     out, index = built
+    group = _group(index, bars)
 
-    for cell in _cells(_group(index, bars)):
+    for cell in _cells(group):
         svg = (out / cell["svg"]).read_text()
         root = ET.fromstring(svg)
         x, y, w, h = _view_box(svg)
         assert root.get("width") == f"{w}mm" and root.get("height") == f"{h}mm", cell["svg"]
         assert (x + w / 2, y + h / 2) == pytest.approx((0.0, 0.0), abs=1e-3)
-        stub_reach = (cell["head_dots"] / 2 + batch.MARK_STUB_DOTS) * DOT_MM
-        assert stub_reach < w / 2 < stub_reach + 2.5 * DOT_MM, cell["svg"]
+        reach = (cell["head_dots"] / 2 + (group["centre_line_dots"] or 0.0)) * DOT_MM
+        assert reach < w / 2 < reach + 2.5 * DOT_MM, cell["svg"]
         assert _head_radius_mm(svg) == pytest.approx(cell["head_dots"] * DOT_MM / 2, abs=1e-3)
 
 
-@pytest.mark.parametrize("bars", [4, 5])
+@pytest.mark.parametrize("bars", MARK_GROUPS)
 def test_mark_pairs_fit_the_tape_height_with_half_a_millimetre_between(built, bars):
     out, index = built
 
@@ -236,52 +277,83 @@ def _center_lines(svg_text: str) -> list[tuple[tuple[float, float], tuple[float,
             for el in _layer(svg_text, "Center") if el.tag.rsplit("}", 1)[-1] == "line"]
 
 
-def test_group_4_cells_are_unchanged_byte_for_byte(built):
-    out, index = built
-    cells = b"".join((out / cell["svg"]).read_bytes() for cell in _cells(_group(index, 4)))
-
-    # The 8 stub cells as first printed, in tape order (build e13fa4e).
-    assert hashlib.sha256(cells).hexdigest() == (
-        "a151209215c6347a3f60935f72ad98f1b1013495790ec255aacdc9c593afe61a")
+# The SVG keeps 3 decimals of a mm, 0.014 printed dot.
+DOT_ABS = 0.02
 
 
-def test_group_4_centre_lines_stay_outside_the_head(built):
+def _stub_dots(svg_text: str, head_dots: float) -> list[tuple[float, float]]:
+    """Each head-view stub as (start, end) distance from the head circle, in printed dots."""
+    r = head_dots * DOT_MM / 2
+    return sorted(((min(math.hypot(*a), math.hypot(*b)) - r) / DOT_MM,
+                   (max(math.hypot(*a), math.hypot(*b)) - r) / DOT_MM)
+                  for a, b in _center_lines(svg_text))
+
+
+def _arm_reach_dots(svg_text: str, head_dots: float) -> list[tuple[float, float]]:
+    """Each arm of a centre-line cross as (where its first dash starts from the centre, how far
+    it runs past the head circle), in printed dots; asserts every dash lies on an axis."""
+    lines = _center_lines(svg_text)
+    assert all(a[0] == b[0] == 0 or a[1] == b[1] == 0 for a, b in lines)
+    arms = []
+    for ux, uy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+        arm = sorted((a[0] * ux + a[1] * uy, b[0] * ux + b[1] * uy) for a, b in lines
+                     if (a[0] * uy - a[1] * ux, b[0] * uy - b[1] * ux) == (0, 0)
+                     and max(a[0] * ux + a[1] * uy, b[0] * ux + b[1] * uy) > 0)
+        reach = max(t for dash in arm for t in dash) - head_dots * DOT_MM / 2
+        arms.append((arm[0][0] / DOT_MM, reach / DOT_MM))
+    return arms
+
+
+def test_group_4_stubs_start_at_the_head_circle_and_run_the_shipped_head_stub_length(built):
     out, index = built
 
     for cell in _cells(_group(index, 4)):
         svg = (out / cell["svg"]).read_text()
-        r = cell["head_dots"] * DOT_MM / 2
-        assert min(math.hypot(*p) for line in _center_lines(svg) for p in line) == (
-            pytest.approx(r, abs=1e-3)), cell["svg"]
+        assert _stub_dots(svg, cell["head_dots"]) == [
+            pytest.approx((0.0, render.HEAD_STUB_DOTS), abs=DOT_ABS)] * 4, cell["svg"]
 
 
-def test_group_5_centre_lines_cross_the_head_through_its_centre_on_both_axes(built):
+def test_group_5_cross_runs_through_the_centre_to_the_shipped_overhang_on_both_axes(built):
     out, index = built
 
     for cell in _cells(_group(index, 5)):
-        svg = (out / cell["svg"]).read_text()
-        reach = (cell["head_dots"] / 2 + batch.MARK_STUB_DOTS) * DOT_MM
-        lines = _center_lines(svg)
-        assert all(a[0] == b[0] == 0 or a[1] == b[1] == 0 for a, b in lines), cell["svg"]
-        for ux, uy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-            arm = sorted((a[0] * ux + a[1] * uy, b[0] * ux + b[1] * uy) for a, b in lines
-                         if (a[0] * uy - a[1] * ux, b[0] * uy - b[1] * ux) == (0, 0)
-                         and max(a[0] * ux + a[1] * uy, b[0] * ux + b[1] * uy) > 0)
-            assert arm[0][0] == pytest.approx(0.0, abs=1e-3), (cell["svg"], ux, uy)
-            assert max(t for dash in arm for t in dash) == pytest.approx(reach, abs=1e-3)
-            assert len(arm) > 1, (cell["svg"], ux, uy)
+        arms = _arm_reach_dots((out / cell["svg"]).read_text(), cell["head_dots"])
+        assert arms == [pytest.approx((0.0, render.CENTER_OVERHANG_DOTS), abs=DOT_ABS)] * 4, (
+            cell["svg"])
 
 
-def test_group_5_cells_differ_from_their_group_4_cell_only_in_the_centre_lines(built):
+def test_group_6_cells_have_no_centre_lines(built):
     out, index = built
-    center = re.compile(r'\n *<g [^>]*id="Center">.*?</g>', re.S)
 
-    for stubs, cross in zip(_cells(_group(index, 4)), _cells(_group(index, 5))):
+    for cell in _cells(_group(index, 6)):
+        svg = (out / cell["svg"]).read_text()
+        assert _layer(svg, "Center") is None, cell["svg"]
+
+
+@pytest.mark.parametrize("bars", [5, 6])
+def test_mark_cells_differ_from_their_group_4_cell_only_in_the_centre_lines(built, bars):
+    out, index = built
+    # The view box hugs the ink, so it follows the centre lines too.
+    center = re.compile(r'\n *<g [^>]*id="Center">.*?</g>|<svg [^>]*>', re.S)
+
+    for stubs, other in zip(_cells(_group(index, 4)), _cells(_group(index, bars)), strict=True):
         stub_svg = (out / stubs["svg"]).read_text()
-        cross_svg = (out / cross["svg"]).read_text()
-        assert (cross["drawing"], cross["head_dots"]) == (stubs["drawing"], stubs["head_dots"])
-        assert center.sub("", cross_svg) == center.sub("", stub_svg), cross["svg"]
-        assert cross_svg != stub_svg, cross["svg"]
+        other_svg = (out / other["svg"]).read_text()
+        assert (other["drawing"], other["head_dots"]) == (stubs["drawing"], stubs["head_dots"])
+        assert center.sub("", other_svg) == center.sub("", stub_svg), other["svg"]
+        assert other_svg != stub_svg, other["svg"]
+
+
+def test_mark_centre_lines_follow_the_render_constants(tmp_path, monkeypatch):
+    monkeypatch.setattr(render, "HEAD_STUB_DOTS", 7.0)
+    monkeypatch.setattr(render, "CENTER_OVERHANG_DOTS", 4.0)
+    batch.render_mark("slot", 30.0, tmp_path / "stubs.svg", centre_lines="stubs")
+    batch.render_mark("slot", 30.0, tmp_path / "cross.svg", centre_lines="full cross")
+
+    assert _stub_dots((tmp_path / "stubs.svg").read_text(), 30.0) == [
+        pytest.approx((0.0, 7.0), abs=DOT_ABS)] * 4
+    assert _arm_reach_dots((tmp_path / "cross.svg").read_text(), 30.0) == [
+        pytest.approx((0.0, 4.0), abs=DOT_ABS)] * 4
 
 
 @pytest.mark.parametrize("kind, served", [("slot", "din84"), ("cross", "iso7045"),
@@ -290,13 +362,14 @@ def test_mark_cells_paint_their_layers_in_the_served_drawing_order(built, kind, 
     out, index = built
     served_order = _layer_ids((SERVED / f"{served}.svg").read_text())
 
-    for bars in (4, 5):
+    for bars in MARK_GROUPS:
+        expected = [layer for layer in served_order if bars != 6 or layer != "Center"]
         for cell in _cells(_group(index, bars)):
             if cell["drawing"] == kind:
-                assert _layer_ids((out / cell["svg"]).read_text()) == served_order, cell["svg"]
+                assert _layer_ids((out / cell["svg"]).read_text()) == expected, cell["svg"]
 
 
-@pytest.mark.parametrize("head_dots", [27.1, 38.0])
+@pytest.mark.parametrize("head_dots", [27.415, 39.164])
 def test_mark_head_circle_and_pens_are_at_the_printed_dot_size(tmp_path, head_dots):
     out = tmp_path / "mark.svg"
     batch.render_mark("slot", head_dots, out)
@@ -311,9 +384,9 @@ def test_mark_head_circle_and_pens_are_at_the_printed_dot_size(tmp_path, head_do
         1.5 * DOT_MM, abs=1e-3)
 
 
-@pytest.mark.parametrize("full_cross", [False, True])
+@pytest.mark.parametrize("centre_lines", ["stubs", "full cross", "none"])
 @pytest.mark.parametrize("kind", MARKS)
-def test_marks_are_drawn_through_the_drive_mark_module(tmp_path, monkeypatch, kind, full_cross):
+def test_marks_are_drawn_through_the_drive_mark_module(tmp_path, monkeypatch, kind, centre_lines):
     calls = []
 
     def spy(real):
@@ -324,11 +397,11 @@ def test_marks_are_drawn_through_the_drive_mark_module(tmp_path, monkeypatch, ki
 
     monkeypatch.setattr(batch, "mark_polygons", spy(batch.mark_polygons))
     monkeypatch.setattr(batch, "mark_outlines", spy(batch.mark_outlines))
-    batch.render_mark(kind, 27.1, tmp_path / "mark.svg", full_cross=full_cross)
+    batch.render_mark(kind, 27.415, tmp_path / "mark.svg", centre_lines=centre_lines)
 
     assert sorted(name for name, _, _ in calls) == ["mark_outlines", "mark_polygons"]
     for _, mark, dot in calls:
-        assert mark == DriveMark(kind, pytest.approx(27.1 * DOT_MM))
+        assert mark == DriveMark(kind, pytest.approx(27.415 * DOT_MM))
         assert dot == pytest.approx(DOT_MM)
 
 
@@ -336,7 +409,7 @@ def test_filled_and_outlined_marks_land_on_their_layers(tmp_path):
     for kind, layer in [("slot", "Solid"), ("cross", "Solid"), ("hexalobular", "Solid"),
                         ("hex_socket", "Visible")]:
         out = tmp_path / f"{kind}.svg"
-        batch.render_mark(kind, 27.1, out)
+        batch.render_mark(kind, 27.415, out)
         svg = out.read_text()
         paths = [el for el in _layer(svg, layer) if el.tag.rsplit("}", 1)[-1] == "path"]
         expected = 2 if layer == "Visible" else 1  # the head circle shares Visible

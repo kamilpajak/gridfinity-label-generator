@@ -63,8 +63,9 @@ Only the printed tape counts. The screen shows grey edges that the 1-bit printer
   screw) and the side view (right).
 - In groups 4 to 6 each cell is a bare head view at its true printed size, and a column is
   only as wide as the mark with its centre lines.
-- No cell is scaled to fit, and every cell starts on a whole printed dot: the one that puts its
-  centre nearest the middle of the tape, at most half a dot off.
+- No cell is scaled beyond what the label does: groups 1 to 3 get the same contain fit as the
+  app's slot, groups 4 to 6 none. Every cell starts on a whole printed dot: the one that puts
+  its centre nearest the middle of the tape, at most half a dot off.
 
 | Bars | Columns | Cells, left to right                                                                     |
 | ---- | ------- | ---------------------------------------------------------------------------------------- |
@@ -127,8 +128,7 @@ heads in the same columns; only the centre lines differ:
   over the centre lines, and the centre lines paint over the hollow hexagon, in the same order
   as a served drawing. On the 27.4-dot heads each arm is shorter than one long dash of the
   chain, so the cross prints as two continuous lines. On the 39.2-dot heads the chain gaps are
-  1.7 dots,
-  and the round ends of the dashes almost close them. A served drawing at those sizes would
+  1.7 dots, and the round ends of the dashes narrow them to about one dot of white. A served drawing at those sizes would
   print the same, so judge the cross as it prints.
 - **Group 6, no lines:** the head circle and the mark only, with no head-view centre lines.
 

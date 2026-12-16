@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SERVED = ROOT / "catalog/out"
 DOT_MM = 25.4 / PRINT_DPI
 SLOT_W_MM, SLOT_H_MM = 11.4, 10.0
+# The strip is the 10 mm printable height in whole dots: round(141.73).
+STRIP_H_DOTS = 142
 _THREAD_GROUP = re.compile(r'\n *<g [^>]*id="Thread">.*?</g>', re.S)
 SHIPPED_ORDER = [
     "din84", "din85", "din963", "din964", "iso7045", "iso7046", "iso7047",
@@ -42,8 +44,14 @@ def _group(index: dict, bars: int) -> dict:
 
 
 def _cells(group: dict) -> list[dict]:
-    """The group's cells in tape order: each column's top cell, then its bottom cell."""
-    return [cell for col in group["columns"] for cell in (col["top"], col["bottom"]) if cell]
+    """The group's cells in tape order, one per column."""
+    return group["cells"]
+
+
+def _pairs(group: dict) -> list[tuple[dict, dict]]:
+    """Neighbouring cells of a thread or mark group: phase 0 and 0.5, or smallest and median."""
+    cells = _cells(group)
+    return list(zip(cells[0::2], cells[1::2], strict=True))
 
 
 def _layer(svg_text: str, layer_id: str):
@@ -55,11 +63,6 @@ def _layer(svg_text: str, layer_id: str):
 
 def _view_box(svg_text: str) -> list[float]:
     return [float(v) for v in ET.fromstring(svg_text).get("viewBox").split()]
-
-
-def _fitted_height_mm(svg_text: str) -> float:
-    _, _, w, h = _view_box(svg_text)
-    return h * min(SLOT_W_MM / w, SLOT_H_MM / h)
 
 
 def test_build_writes_one_strip_index_and_one_svg_per_cell_and_nothing_else(built):
@@ -79,22 +82,26 @@ def test_the_strip_has_six_groups_numbered_by_their_bars(built):
     assert [g["bars"] for g in index["groups"]] == [1, 2, 3, 4, 5, 6]
     assert [g["layout"] for g in index["groups"]] == [
         "fit", "fit", "fit", "true size", "true size", "true size"]
-    assert all(g["label"] and g["columns"] for g in index["groups"])
+    assert all(g["label"] and g["cells"] for g in index["groups"])
     for group in index["groups"]:
-        assert [col["column"] for col in group["columns"]] == list(
-            range(1, len(group["columns"]) + 1))
         assert all(cell["drawing"] and cell["variant"] for cell in _cells(group))
 
 
-def test_group_1_packs_the_shipped_drawings_column_major_top_then_bottom(built):
+@pytest.mark.parametrize("bars", [1, 2, 3, 4, 5, 6])
+def test_every_column_holds_exactly_one_cell(built, bars):
     _, index = built
-    group = _group(index, 1)
+    group = _group(index, bars)
 
-    assert len(group["columns"]) == 10
-    assert [cell["drawing"] for cell in _cells(group)] == SHIPPED_ORDER
-    assert [col["top"]["drawing"] for col in group["columns"]] == SHIPPED_ORDER[0::2]
-    assert [col["bottom"] and col["bottom"]["drawing"] for col in group["columns"]] == (
-        SHIPPED_ORDER[1::2] + [None])
+    assert "columns" not in group
+    assert [cell["column"] for cell in _cells(group)] == list(range(1, len(_cells(group)) + 1))
+    assert all("top" not in cell and "bottom" not in cell for cell in _cells(group))
+    assert "one row" in index["reading"] and "bottom" not in index["reading"]
+
+
+def test_group_1_holds_the_shipped_drawings_one_per_column_in_family_order(built):
+    _, index = built
+
+    assert [cell["drawing"] for cell in _cells(_group(index, 1))] == SHIPPED_ORDER
 
 
 def test_group_1_holds_every_batch_a_base_drawing_with_its_family(built):
@@ -148,71 +155,102 @@ def test_mark_heads_are_the_smallest_and_the_median_printed_head_of_group_1(buil
 
 
 @pytest.mark.parametrize("bars, pen", [(2, 1.5), (3, 2.0)])
-def test_thread_groups_hold_each_drawing_in_one_column_unshifted_on_top(built, bars, pen):
+def test_thread_groups_hold_each_drawing_followed_by_its_half_dot_copy(built, bars, pen):
     _, index = built
     group = _group(index, bars)
 
     assert group["thread_dots"] == pen
-    assert [(col["top"]["drawing"], col["top"]["shift_dots"],
-             col["bottom"]["drawing"], col["bottom"]["shift_dots"])
-            for col in group["columns"]] == [(sid, 0.0, sid, 0.5) for sid in THREAD_DRAWINGS]
+    assert [(cell["drawing"], cell["shift_dots"]) for cell in _cells(group)] == [
+        (sid, shift) for sid in THREAD_DRAWINGS for shift in (0.0, 0.5)]
 
 
 @pytest.mark.parametrize("bars", [2, 3])
-def test_thread_bottom_cells_move_the_drawing_half_a_printed_dot_down_and_nothing_else(
-        built, bars):
+def test_thread_copies_move_the_drawing_half_a_printed_dot_down_and_nothing_else(built, bars):
     out, index = built
 
-    for col in _group(index, bars)["columns"]:
-        base_svg = (out / col["top"]["svg"]).read_text()
-        shifted_svg = (out / col["bottom"]["svg"]).read_text()
+    for base, copy in _pairs(_group(index, bars)):
+        base_svg = (out / base["svg"]).read_text()
+        shifted_svg = (out / copy["svg"]).read_text()
         x, y, w, h = _view_box(base_svg)
         scale = min(SLOT_W_MM / w, SLOT_H_MM / h)
 
         sx, sy, sw, sh = _view_box(shifted_svg)
-        assert (sx, sw, sh) == (x, w, h), col["bottom"]["svg"]
-        assert (y - sy) * scale == pytest.approx(0.5 * DOT_MM, abs=1e-6), col["bottom"]["svg"]
+        assert (sx, sw, sh) == (x, w, h), copy["svg"]
+        assert (y - sy) * scale == pytest.approx(0.5 * DOT_MM, abs=1e-6), copy["svg"]
         strip_box = re.compile(r'viewBox="[^"]*"')
         assert strip_box.sub("", shifted_svg, 1) == strip_box.sub("", base_svg, 1)
 
 
 @pytest.mark.parametrize("bars", [2, 3])
-def test_thread_top_cells_differ_from_the_served_drawing_only_by_a_thread_group(built, bars):
+def test_thread_copies_sit_in_the_same_slot_on_the_same_whole_dot_as_their_drawing(built, bars):
+    _, index = built
+
+    for base, copy in _pairs(_group(index, bars)):
+        assert isinstance(base["top_dots"], int), base["svg"]
+        assert (copy["top_dots"], copy["size_mm"]) == (base["top_dots"], base["size_mm"]), (
+            copy["svg"])
+
+
+@pytest.mark.parametrize("bars", [2, 3])
+def test_thread_drawings_differ_from_the_served_drawing_only_by_a_thread_group(built, bars):
     out, index = built
     group = _group(index, bars)
 
-    for col in group["columns"]:
-        svg = (out / col["top"]["svg"]).read_text()
-        served = (SERVED / f"{col['top']['drawing']}.svg").read_text()
+    for base, _ in _pairs(group):
+        svg = (out / base["svg"]).read_text()
+        served = (SERVED / f"{base['drawing']}.svg").read_text()
         thread = _layer(svg, "Thread")
         visible = float(_layer(svg, "Visible").get("stroke-width"))
-        assert thread is not None, col["top"]["svg"]
+        assert thread is not None, base["svg"]
         assert float(thread.get("stroke-width")) == pytest.approx(
             dots_to_drawing_mm(group["thread_dots"], visible), abs=1e-3)
         assert len(_THREAD_GROUP.findall(svg)) == 1
-        assert _THREAD_GROUP.sub("", svg) == served, col["top"]["svg"]
+        assert _THREAD_GROUP.sub("", svg) == served, base["svg"]
 
 
 @pytest.mark.parametrize("bars", [1, 2, 3])
-def test_every_fitted_pair_fits_the_tape_height_with_half_a_millimetre_between(built, bars):
+def test_drawing_cells_have_the_size_of_the_label_slot_fit(built, bars):
     out, index = built
 
-    for col in _group(index, bars)["columns"]:
-        heights = [_fitted_height_mm((out / cell["svg"]).read_text())
-                   for cell in (col["top"], col["bottom"]) if cell]
-        assert sum(heights) + 0.5 <= SLOT_H_MM, col
+    for cell in _cells(_group(index, bars)):
+        svg = (out / cell["svg"]).read_text()
+        _, _, w, h = _view_box(svg)
+        scale = _slot_scale(svg)
+        assert cell["size_mm"] == pytest.approx([w * scale, h * scale], abs=1e-6), cell["svg"]
+        assert max(cell["size_mm"][0] - SLOT_W_MM, cell["size_mm"][1] - SLOT_H_MM) == (
+            pytest.approx(0.0, abs=1e-6)), cell["svg"]
 
 
 @pytest.mark.parametrize("bars", MARK_GROUPS)
-def test_mark_groups_hold_one_mark_per_column_smallest_head_on_top_median_below(built, bars):
+def test_mark_cells_have_their_true_size(built, bars):
+    out, index = built
+
+    for cell in _cells(_group(index, bars)):
+        _, _, w, h = _view_box((out / cell["svg"]).read_text())
+        assert cell["size_mm"] == pytest.approx([w, h], abs=1e-6), cell["svg"]
+
+
+@pytest.mark.parametrize("bars", [1, 2, 3, 4, 5, 6])
+def test_every_cell_is_centred_alone_in_the_tape_height_on_a_whole_dot(built, bars):
+    _, index = built
+
+    for cell in _cells(_group(index, bars)):
+        height_dots = cell["size_mm"][1] / DOT_MM
+        top = cell["top_dots"]
+        assert isinstance(top, int), cell["svg"]
+        assert top == math.floor((STRIP_H_DOTS - height_dots) / 2), cell["svg"]
+        assert top >= 0, cell["svg"]
+        assert top + height_dots + cell.get("shift_dots", 0.0) <= STRIP_H_DOTS, cell["svg"]
+
+
+@pytest.mark.parametrize("bars", MARK_GROUPS)
+def test_mark_groups_hold_each_mark_on_the_smallest_then_the_median_head(built, bars):
     _, index = built
     small = index["mark_heads"]["smallest"]["head_dots"]
     median = index["mark_heads"]["median"]["head_dots"]
 
-    assert [(col["top"]["drawing"], col["top"]["head_dots"],
-             col["bottom"]["drawing"], col["bottom"]["head_dots"])
-            for col in _group(index, bars)["columns"]] == [
-        (kind, small, kind, median) for kind in MARKS]
+    assert [(cell["drawing"], cell["head_dots"]) for cell in _cells(_group(index, bars))] == [
+        (kind, head) for kind in MARKS for head in (small, median)]
 
 
 @pytest.mark.parametrize("bars, lines, dots, note", [
@@ -256,15 +294,6 @@ def test_mark_cells_keep_their_true_size_with_the_head_circle_in_printed_dots(bu
         reach = (cell["head_dots"] / 2 + (group["centre_line_dots"] or 0.0)) * DOT_MM
         assert reach < w / 2 < reach + 2.5 * DOT_MM, cell["svg"]
         assert _head_radius_mm(svg) == pytest.approx(cell["head_dots"] * DOT_MM / 2, abs=1e-3)
-
-
-@pytest.mark.parametrize("bars", MARK_GROUPS)
-def test_mark_pairs_fit_the_tape_height_with_half_a_millimetre_between(built, bars):
-    out, index = built
-
-    for col in _group(index, bars)["columns"]:
-        heights = [_view_box((out / col[row]["svg"]).read_text())[3] for row in ("top", "bottom")]
-        assert sum(heights) + 0.5 <= SLOT_H_MM, col
 
 
 def _layer_ids(svg_text: str) -> list[str]:

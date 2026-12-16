@@ -7,8 +7,8 @@
  * Each group is introduced by a run of solid bars, one bar for the first group,
  * two for the second, and so on. Bars, not printed digits, because a digit small
  * enough to fit beside a 10mm drawing is exactly the thing under test.
- * With `stacked`, a group is columns of two cells, top and bottom, each at the
- * size above; a `trueSize` group places its SVGs at their own mm size instead.
+ * With `placed`, every cell is placed on whole dots where the caller says, one
+ * per column; a `trueSize` group places its SVGs at their own mm size instead.
  */
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -31,7 +31,7 @@ const GROUP_GAP_MM = 3;
 const BAR_W_MM = 0.7;
 const BAR_H_MM = 4;
 const BAR_GAP_MM = 0.6;
-const PAIR_GAP_MM = 0.5; // least white between the two cells of a stacked column
+const SIZE_TOL_MM = 0.001;
 
 /** Fit a drawing into the slot the same way the app does: contain, centred. */
 function fitted(svgText) {
@@ -61,36 +61,11 @@ function inlined(svgText) {
 }
 
 /**
- * Top-left y in dots of the top and bottom cell of a column. The white left
- * over is split evenly, gap at least PAIR_GAP_MM; whole dots, so two equal
- * drawings land on the same dot phase in both rows.
+ * The placed page: each group `{ bars, trueSize, cells: [{ svg, sizeMm, topDots }] }`
+ * is one cell per column, left to right. A cell's box starts on a whole dot,
+ * `topDots` down, so cells of equal size print on the same dot phase.
  */
-function stackedRows(top, bottom, heightDots, where) {
-	const ht = mm(top.height);
-	const hb = bottom ? mm(bottom.height) : 0;
-	const minGap = bottom ? mm(PAIR_GAP_MM) : 0;
-	const free = heightDots - ht - hb;
-	if (free < minGap) {
-		throw new Error(
-			`${where}: cells ${top.height} + ${bottom?.height ?? 0} mm do not fit ` +
-				`${SLOT_H_MM} mm with ${PAIR_GAP_MM} mm between them`
-		);
-	}
-	const gap = bottom ? Math.max(minGap, free / 3) : 0;
-	const margin = (free - gap) / 2;
-	const topY = Math.floor(margin);
-	const bottomY = Math.min(Math.ceil(heightDots - margin - hb), Math.floor(heightDots - hb));
-	if (bottom && bottomY - topY - ht < minGap) {
-		throw new Error(`${where}: less than ${PAIR_GAP_MM} mm between the cells`);
-	}
-	return [topY, bottomY];
-}
-
-/**
- * The stacked page: each group `{ bars, trueSize, columns: [{ top, bottom }] }`
- * holds SVG text per cell, `bottom` may be null. Placed absolutely, in dots.
- */
-function stackedPage(groups) {
+function placedPage(groups) {
 	const heightDots = Math.round(mm(SLOT_H_MM));
 	const boxes = [];
 	let x = 0;
@@ -106,37 +81,45 @@ function stackedPage(groups) {
 			});
 			x += mm(BAR_W_MM);
 		}
-		for (const [j, col] of g.columns.entries()) {
+		for (const [j, cell] of g.cells.entries()) {
 			x += mm(j ? CELL_GAP_MM : GROUP_GAP_MM);
-			const [top, bottom] = [col.top, col.bottom].map(
-				(svg) => svg && { inline: inlined(svg), ...(g.trueSize ? trueSized(svg) : fitted(svg)) }
-			);
-			const colW = g.trueSize ? Math.max(top.width, bottom?.width ?? 0) : SLOT_W_MM;
-			const ys = stackedRows(top, bottom, heightDots, `group ${i + 1} column ${j + 1}`);
-			for (const [row, cell] of [top, bottom].entries()) {
-				if (!cell) continue;
-				boxes.push({
-					cls: 'cell',
-					x: x + (mm(colW) - mm(cell.width)) / 2,
-					y: ys[row],
-					w: mm(cell.width),
-					h: mm(cell.height),
-					inline: cell.inline,
-					at: { group: i + 1, column: j + 1, row: row ? 'bottom' : 'top' }
-				});
+			const where = `group ${i + 1} column ${j + 1}`;
+			const size = g.trueSize ? trueSized(cell.svg) : fitted(cell.svg);
+			const [w, h] = cell.sizeMm;
+			if (Math.abs(size.width - w) > SIZE_TOL_MM || Math.abs(size.height - h) > SIZE_TOL_MM) {
+				throw new Error(`${where}: ${w} x ${h} mm does not match the SVG's own size`);
 			}
+			if (
+				!Number.isInteger(cell.topDots) ||
+				cell.topDots < 0 ||
+				cell.topDots + mm(h) > heightDots
+			) {
+				throw new Error(`${where}: top ${cell.topDots} dots leaves the ${SLOT_H_MM} mm height`);
+			}
+			const colW = g.trueSize ? w : SLOT_W_MM;
+			boxes.push({
+				cls: 'cell',
+				x: Math.round(x + (mm(colW) - mm(w)) / 2),
+				y: cell.topDots,
+				w: mm(w),
+				h: mm(h),
+				inline: inlined(cell.svg),
+				at: { group: i + 1, column: j + 1 }
+			});
 			x += mm(colW);
 		}
 		if (i < groups.length - 1) x += mm(GROUP_GAP_MM);
 	}
 
 	const widthDots = Math.ceil(x);
+	// A half-dot copy's view box moves its ink half a dot past the box bottom; the
+	// default `overflow: hidden` of an inline SVG would cut that half dot off.
 	const html = `<style>
   html, body { margin: 0; padding: 0; background: #fff }
   body { position: relative; width: ${widthDots}px; height: ${heightDots}px; overflow: hidden }
   .bar, .cell { position: absolute }
   .bar { background: #000 }
-  .cell svg { display: block; width: 100%; height: 100% }
+  .cell svg { display: block; width: 100%; height: 100%; overflow: visible }
 </style>
 <body>
 ${boxes
@@ -155,14 +138,14 @@ ${boxes
 
 /**
  * Render `groups` (each `{ bars, svgs: [svgText, ...] }`, in order) into a PNG
- * at `out`; with `{ stacked: true }` the groups are as `stackedPage` takes them.
+ * at `out`; with `{ placed: true }` the groups are as `placedPage` takes them.
  * Returns the page HTML and what was written.
  */
-export async function composeStrip(groups, out, { stacked = false } = {}) {
-	if (stacked) {
-		const { html, widthDots, heightDots, placed } = stackedPage(groups);
+export async function composeStrip(groups, out, { placed = false } = {}) {
+	if (placed) {
+		const { html, widthDots, heightDots, placed: cells } = placedPage(groups);
 		const result = await renderPng(html, widthDots, heightDots, out);
-		return { html, summary: { ...result, placed_dots: placed } };
+		return { html, summary: { ...result, placed_dots: cells } };
 	}
 	let bodyWidthMm = 0;
 	const laidOut = [];

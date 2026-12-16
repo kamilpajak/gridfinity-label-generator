@@ -14,7 +14,6 @@ Usage (inside the pinned container):
     ./catalog/run python -m catalog.qa.print_test_batch_a
 """
 import json
-import math
 import re
 import statistics
 from pathlib import Path
@@ -81,7 +80,7 @@ def _slot_fit_mm(path: Path) -> list[float]:
 def _placed(cell: dict, size_mm: list[float]) -> dict:
     """``cell`` with its size on the strip and the whole dot its top sits on: centred in the
     tape height, so a half-dot copy at the same top prints exactly half a dot lower."""
-    top = math.floor((STRIP_H_DOTS - size_mm[1] / _DOT_MM) / 2)
+    top = round((STRIP_H_DOTS - size_mm[1] / _DOT_MM) / 2)
     return {**cell, "size_mm": size_mm, "top_dots": top}
 
 

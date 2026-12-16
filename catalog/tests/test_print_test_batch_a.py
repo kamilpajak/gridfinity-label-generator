@@ -238,7 +238,7 @@ def test_every_cell_is_centred_alone_in_the_tape_height_on_a_whole_dot(built, ba
         height_dots = cell["size_mm"][1] / DOT_MM
         top = cell["top_dots"]
         assert isinstance(top, int), cell["svg"]
-        assert top == math.floor((STRIP_H_DOTS - height_dots) / 2), cell["svg"]
+        assert abs(top + height_dots / 2 - STRIP_H_DOTS / 2) <= 0.5, cell["svg"]
         assert top >= 0, cell["svg"]
         assert top + height_dots + cell.get("shift_dots", 0.0) <= STRIP_H_DOTS, cell["svg"]
 

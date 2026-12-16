@@ -63,7 +63,8 @@ Only the printed tape counts. The screen shows grey edges that the 1-bit printer
   screw) and the side view (right).
 - In groups 4 to 6 each cell is a bare head view at its true printed size, and a column is
   only as wide as the mark with its centre lines.
-- No cell is scaled to fit, and every cell starts on a whole printed dot.
+- No cell is scaled to fit, and every cell starts on a whole printed dot: the one that puts its
+  centre nearest the middle of the tape, at most half a dot off.
 
 | Bars | Columns | Cells, left to right                                                                     |
 | ---- | ------- | ---------------------------------------------------------------------------------------- |

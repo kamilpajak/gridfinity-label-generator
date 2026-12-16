@@ -26,13 +26,13 @@ Everything lands in `catalog/out/print-test/batch-a/`, which git ignores:
 
 - `strip-batch-a-360dpi.png`: the strip to print.
 - `strip-batch-a-360dpi.html`: the page the strip was rendered from, to look at on screen.
-- `index.json`: every group, and for each column its top and bottom cell (drawing id, variant,
-  thread shift, head size), in tape order. Each group 1 cell records its printed head diameter
-  (`head_dots`), and `mark_heads` names the smallest and the median of the 19, the two head
-  sizes of groups 4 to 6.
+- `index.json`: every group and its cells in tape order, one cell per column (drawing id,
+  variant, thread shift, head size, its size on tape in mm and its top in printed dots). Each
+  group 1 cell records its printed head diameter (`head_dots`), and `mark_heads` names the
+  smallest and the median of the 19, the two head sizes of groups 4 to 6.
 
 The Node step prints a JSON report with the strip's size (`png_mm`) and where each cell sits
-(`placed_dots`). Today the strip is 4684 x 142 pixels, 330.5 x 10.0 mm on tape.
+(`placed_dots`). Today the strip is 8347 x 142 pixels, 588.9 x 10.0 mm on tape.
 
 ## Print
 
@@ -42,7 +42,7 @@ tall, 360 dpi stamped in the file, no white border. So:
 
 - Place the image at its own size. Do not use "fit to tape" or any other scaling.
 - Do not add a margin of your own; the printer adds the tape margin.
-- Check the print with a ruler: the strip must be as long as its `png_mm` width (330.5 mm),
+- Check the print with a ruler: the strip must be as long as its `png_mm` width (588.9 mm),
   within about 1 mm, and each group bar 4 mm tall. A strip that is longer or shorter was
   scaled, and every dot on it is wrong; print it again.
 
@@ -52,50 +52,33 @@ Only the printed tape counts. The screen shows grey edges that the 1-bit printer
 
 - Each group starts with solid vertical bars: one bar for group 1, two bars for group 2, and
   so on. Bars, not digits, because a digit that small is the very thing under test.
-- After the bars come the columns of that group, left to right. Each column holds two cells,
-  one above the other: read the top cell, then the bottom cell.
+- The strip is one row. After the bars come the cells of that group, left to right, one cell
+  per column. Nothing is stacked: each cell is alone in the 10 mm printable height, centred
+  in it with white above and below, as a drawing sits on a 35 x 12 mm label. Two drawings one
+  above the other would change how much ink each printed column gets and how hot the print
+  head runs, so they would not show what a label prints.
 - In groups 1 to 3 a column is 11.4 mm wide, the image slot the app gives a drawing on a 35 mm
-  label. Each drawing has exactly the size it prints at in that slot (fitted into the full
-  11.4 x 10 mm); it is only moved into the top or bottom part of the column. A cell holds the
-  head view (the circle on the left; the socket end on a set screw) and the side view (right).
+  label. Each drawing has exactly the size it prints at in that slot, fitted into the full
+  11.4 x 10 mm. A cell holds the head view (the circle on the left; the socket end on a set
+  screw) and the side view (right).
 - In groups 4 to 6 each cell is a bare head view at its true printed size, and a column is
   only as wide as the mark with its centre lines.
-- No cell is scaled to fit. Every column pair fits the 10 mm tape height with at least 0.5 mm
-  between the two cells, so each column holds two drawings (group 1 column 10 holds one,
-  because 19 is odd).
+- No cell is scaled to fit, and every cell starts on a whole printed dot.
 
-| Bars | Column | Top cell                                  | Bottom cell                               |
-| ---- | ------ | ----------------------------------------- | ----------------------------------------- |
-| 1    | 1      | din84                                     | din85                                     |
-| 1    | 2      | din963                                    | din964                                    |
-| 1    | 3      | iso7045                                   | iso7046                                   |
-| 1    | 4      | iso7047                                   | iso4762                                   |
-| 1    | 5      | iso14579                                  | din6912                                   |
-| 1    | 6      | din7984                                   | iso14580                                  |
-| 1    | 7      | din7991                                   | iso7380                                   |
-| 1    | 8      | din913                                    | din914                                    |
-| 1    | 9      | din915                                    | din916                                    |
-| 1    | 10     | iso7379                                   | (empty)                                   |
-| 2    | 1      | iso7045, 1.5-dot thread lines             | iso7045, the same, half a dot down        |
-| 2    | 2      | iso4762, 1.5-dot thread lines             | iso4762, the same, half a dot down        |
-| 2    | 3      | din916, 1.5-dot thread lines              | din916, the same, half a dot down         |
-| 2    | 4      | iso7379, 1.5-dot thread lines             | iso7379, the same, half a dot down        |
-| 3    | 1      | iso7045, 2.0-dot thread lines             | iso7045, the same, half a dot down        |
-| 3    | 2      | iso4762, 2.0-dot thread lines             | iso4762, the same, half a dot down        |
-| 3    | 3      | din916, 2.0-dot thread lines              | din916, the same, half a dot down         |
-| 3    | 4      | iso7379, 2.0-dot thread lines             | iso7379, the same, half a dot down        |
-| 4    | 1      | slot, 27.4-dot head, stubs                | slot, 39.2-dot head, stubs                |
-| 4    | 2      | cross, 27.4-dot head, stubs               | cross, 39.2-dot head, stubs               |
-| 4    | 3      | hollow hexagon, 27.4-dot head, stubs      | hollow hexagon, 39.2-dot head, stubs      |
-| 4    | 4      | six-lobe, 27.4-dot head, stubs            | six-lobe, 39.2-dot head, stubs            |
-| 5    | 1      | slot, 27.4-dot head, full cross           | slot, 39.2-dot head, full cross           |
-| 5    | 2      | cross, 27.4-dot head, full cross          | cross, 39.2-dot head, full cross          |
-| 5    | 3      | hollow hexagon, 27.4-dot head, full cross | hollow hexagon, 39.2-dot head, full cross |
-| 5    | 4      | six-lobe, 27.4-dot head, full cross       | six-lobe, 39.2-dot head, full cross       |
-| 6    | 1      | slot, 27.4-dot head, no lines             | slot, 39.2-dot head, no lines             |
-| 6    | 2      | cross, 27.4-dot head, no lines            | cross, 39.2-dot head, no lines            |
-| 6    | 3      | hollow hexagon, 27.4-dot head, no lines   | hollow hexagon, 39.2-dot head, no lines   |
-| 6    | 4      | six-lobe, 27.4-dot head, no lines         | six-lobe, 39.2-dot head, no lines         |
+| Bars | Columns | Cells, left to right                                                                     |
+| ---- | ------- | ---------------------------------------------------------------------------------------- |
+| 1    | 1-7     | din84, din85, din963, din964, iso7045, iso7046, iso7047                                  |
+| 1    | 8-14    | iso4762, iso14579, din6912, din7984, iso14580, din7991, iso7380                          |
+| 1    | 15-19   | din913, din914, din915, din916, iso7379                                                  |
+| 2    | 1-4     | 1.5-dot thread lines: iso7045, iso7045 half a dot down, iso4762, iso4762 half a dot down |
+| 2    | 5-8     | 1.5-dot thread lines: din916, din916 half a dot down, iso7379, iso7379 half a dot down   |
+| 3    | 1-8     | 2.0-dot thread lines, in the same order as group 2                                       |
+| 4    | 1-4     | stubs: slot 27.4, slot 39.2, cross 27.4, cross 39.2                                      |
+| 4    | 5-8     | stubs: hollow hexagon 27.4, hollow hexagon 39.2, six-lobe 27.4, six-lobe 39.2            |
+| 5    | 1-8     | full cross, in the same order as group 4                                                 |
+| 6    | 1-8     | no lines, in the same order as group 4                                                   |
+
+In groups 4 to 6 the number after a mark is the head diameter in printed dots.
 
 **Group 1 — the drawings as they would ship** (no thread lines), in family order: slotted
 screws (din84 to iso7047), socket screws (iso4762 to iso7380), set screws (din913 to din916)
@@ -103,13 +86,14 @@ and the shoulder screw (iso7379). The drive mark to expect: a slot band on din84
 din963 and din964; a cross (×) on iso7045, iso7046 and iso7047; a six-lobe mark on iso14579
 and iso14580; a hollow hexagon on all the others.
 
-**Groups 2 and 3 — thread lines.** Both groups hold the same four drawings, one per column,
-left to right: iso7045, iso4762, din916, iso7379. The top cell is the drawing as placed, the
-bottom cell the same drawing moved half a printed dot down. Which dot rows a thin line prints
-on depends on where the line falls on the dot grid (its phase), and on a label that phase
-changes with the label length, the QR code and the image's place. The two rows show the two
-extremes: the same line can print one dot row thicker or thinner in one row than in the other.
-Both cells of a column start on a whole dot, so the half dot is the only difference.
+**Groups 2 and 3 — thread lines.** Both groups hold the same four drawings, left to right:
+iso7045, iso4762, din916, iso7379. Each drawing is a pair of neighbouring columns: first the
+drawing as placed, then the same drawing moved half a printed dot down. Which dot rows a thin
+line prints on depends on where the line falls on the dot grid (its phase), and on a label
+that phase changes with the label length, the QR code and the image's place. The two cells of
+a pair show the two extremes: the same line can print one dot row thicker or thinner in one
+cell than in the other. Both cells of a pair start on the same whole dot, centred in the tape
+height, so the half dot is the only difference.
 
 Thread lines are two lines inside the shank outline, parallel to the axis, along the
 threaded length only (on iso7379 not on the plain shoulder). Each sits 4.5 printed dots in from
@@ -121,17 +105,17 @@ a thin pen cannot print as thick as the outline merely because of where the draw
 The outline is drawn with 2.5 dots (`VISIBLE_DOTS`). ISO 6410-1 (clause 3.2.1) draws the thread
 root line thin against a thick outline, so 2.5 is not a candidate: the outline next to each
 thread line is the reference for "thinner". Group 1 shows the same four drawings without
-thread lines: iso7045 in column 3 (top), iso4762 in column 4 (bottom), din916 in column 9
-(bottom) and iso7379 in column 10.
+thread lines: iso7045 in column 5, iso4762 in column 8, din916 in column 18 and iso7379 in
+column 19.
 
 **Groups 4 to 6 — the head-view marks and their centre lines.** Each cell is a bare head
 circle with its drive mark, drawn by the same code as the catalog (`catalog/drive_marks.py`,
-`catalog/render.py`) with the shipped pens. Columns, left to right: slot, cross, hollow
-hexagon, six-lobe. Top row: a 27.4-dot head, the smallest printed head of the 19 drawings
-(iso4762 and iso14579). Bottom row: a 39.2-dot head, their median (din913 to din916). The
-builder measures both on the drawings and writes them to `index.json` (`mark_heads`: 27.415
-and 39.164 dots today). The three groups hold the same marks on the same heads in the same
-places; only the centre lines differ:
+`catalog/render.py`) with the shipped pens. Marks, left to right: slot, cross, hollow hexagon,
+six-lobe, each in two neighbouring columns. The first is a 27.4-dot head, the smallest printed
+head of the 19 drawings (iso4762 and iso14579); the second a 39.2-dot head, their median
+(din913 to din916). The builder measures both on the drawings and writes them to `index.json`
+(`mark_heads`: 27.415 and 39.164 dots today). The three groups hold the same marks on the same
+heads in the same columns; only the centre lines differ:
 
 - **Group 4, stubs (as shipped):** four stubs outside the circle, each `HEAD_STUB_DOTS` (5)
   printed dots long from the circle. This is what every batch A drawing prints today (row 3 of
@@ -140,8 +124,9 @@ places; only the centre lines differ:
   Table 1 draws them, and `CENTER_OVERHANG_DOTS` (3) past the circle, as the catalog draws the
   head view of a drawing without simplified views. A filled mark (slot, cross, six-lobe) paints
   over the centre lines, and the centre lines paint over the hollow hexagon, in the same order
-  as a served drawing. On the 27.4-dot row each arm is shorter than one long dash of the chain,
-  so the cross prints as two continuous lines. On the 39.2-dot row the chain gaps are 1.7 dots,
+  as a served drawing. On the 27.4-dot heads each arm is shorter than one long dash of the
+  chain, so the cross prints as two continuous lines. On the 39.2-dot heads the chain gaps are
+  1.7 dots,
   and the round ends of the dashes almost close them. A served drawing at those sizes would
   print the same, so judge the cross as it prints.
 - **Group 6, no lines:** the head circle and the mark only, with no head-view centre lines.
@@ -163,23 +148,24 @@ on paper.
 A drawing that fails is listed with what failed.
 
 **Groups 2 and 3.** The candidate pen is the thinner one at which, on all four drawings and
-in both rows of every column:
+in both cells of every pair:
 
 - both thread lines print as continuous lines, with no breaks, and
 - each thread line stays separated by white from the outline (and, on din916, from the
   socket pocket), and
 - each thread line reads visibly thinner than the outline.
 
-A pen that passes in one row only fails: the result depends on the phase, and a label can
-print either one. If neither pen qualifies, thread lines stay off and row 10 of
+A pen that passes in one cell of a pair only fails: the result depends on the phase, and a
+label can print either one. If neither pen qualifies, thread lines stay off and row 10 of
 `catalog/ISO6410-DEVIATIONS.md` becomes permanent. A pen of 2.0 needs its own row in that
 register: the thread line is then thicker than the thin pen of row 8 (1.5 dots). Group 1 is
 the reference: it shows the same drawings without thread lines.
 
-**Groups 4 to 6, the marks.** At 27.4 dots (top row) each mark must be told apart from the
-other three by its shape alone, not by its place in the row. Judge this in group 4 first,
-because group 4 is what ships. A mark that is confused with another fails; name the pair. The
-bottom row (39.2 dots) shows whether a failure goes away on a larger head.
+**Groups 4 to 6, the marks.** At 27.4 dots (columns 1, 3, 5 and 7) each mark must be told
+apart from the other three by its shape alone, not by its place in the strip. Judge this in
+group 4 first, because group 4 is what ships. A mark that is confused with another fails; name
+the pair. The 39.2-dot heads (columns 2, 4, 6 and 8) show whether a failure goes away on a
+larger head.
 
 On the default label the marks print on these heads (`head_dots` in `index.json`):
 
@@ -190,12 +176,12 @@ On the default label the marks print on these heads (`head_dots` in `index.json`
 | slot           | din84, din85, din963/964           | 42.2 to 49.0        |
 | cross          | iso7045, iso7046/7047              | 45.1 to 47.7        |
 
-So both rows are smaller than any real slot or cross head; group 1 shows those at their real
+So both head sizes are smaller than any real slot or cross head; group 1 shows those at their real
 size. When you report a confused pair, name the sizes.
 
-**Groups 4 to 6, the centre lines.** For each mark compare the three cells in the same column
-and row: stubs (group 4), full cross (group 5) and no lines (group 6). Pick the one that reads
-best, the 27.4-dot row first:
+**Groups 4 to 6, the centre lines.** For each mark and head size compare the three cells in
+the same column of groups 4, 5 and 6: stubs (group 4), full cross (group 5) and no lines
+(group 6). Pick the one that reads best, the 27.4-dot heads first:
 
 - **Stubs** win when the head still reads as a centred circle and each 5-dot stub reads as a
   short axis, not as a burr on the circle.

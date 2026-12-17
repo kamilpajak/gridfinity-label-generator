@@ -114,9 +114,11 @@ circle with its drive mark, drawn by the same code as the catalog (`catalog/driv
 `catalog/render.py`) with the shipped pens. Marks, left to right, one column each: slot,
 cross, hollow hexagon, six-lobe. Each mark sits on the smallest head it prints on in the 19
 drawings: slot 42.2 dots (din84), cross 45.1 (iso7047), hollow hexagon 27.4 (iso4762) and
-six-lobe 27.4 (iso14579). The smallest head is where a mark is hardest to read, so a mark that
-reads there reads on every batch A drawing that carries it, and a larger head of the same mark
-decides nothing new. The builder measures the heads on the drawings and writes them to
+six-lobe 27.4 (iso14579). The smallest head is where a mark is hardest to tell apart, so a mark
+that reads there reads on every batch A drawing that carries it. One exception for group 5: on
+hollow-hexagon heads of 32.9 dots and up (iso7380, iso7379, din7991, din913 to din916) each arm
+of the full cross is a chain of three dashes, but its gaps are under a quarter dot wider than the
+pen's round ends, so it should print like the solid cross on the 27.4-dot cell. The builder measures the heads on the drawings and writes them to
 `index.json` (`head_dots`, with the drawing that sets it in `head_drawings`). The three groups
 hold the same marks on the same heads in the same columns; only the centre lines differ:
 

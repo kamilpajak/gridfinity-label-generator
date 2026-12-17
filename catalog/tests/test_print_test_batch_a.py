@@ -1,7 +1,6 @@
 import json
 import math
 import re
-import statistics
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -25,8 +24,16 @@ SHIPPED_ORDER = [
     "din913", "din914", "din915", "din916",
     "iso7379",
 ]
-THREAD_DRAWINGS = ["iso7045", "iso4762", "din916", "iso7379"]
+THREAD_DRAWINGS = ["iso4762", "din916", "iso7379"]
 MARKS = ["slot", "cross", "hex_socket", "hexalobular"]
+# The drive mark each group 1 drawing carries in its head view.
+SHIPPED_MARKS = {
+    **dict.fromkeys(["din84", "din85", "din963", "din964"], "slot"),
+    **dict.fromkeys(["iso7045", "iso7046", "iso7047"], "cross"),
+    **dict.fromkeys(["iso14579", "iso14580"], "hexalobular"),
+    **dict.fromkeys(["iso4762", "din6912", "din7984", "din7991", "iso7380",
+                     "din913", "din914", "din915", "din916", "iso7379"], "hex_socket"),
+}
 MARK_GROUPS = [4, 5, 6]
 CENTRE_LINES = {4: "stubs", 5: "full cross", 6: "none"}
 
@@ -49,7 +56,7 @@ def _cells(group: dict) -> list[dict]:
 
 
 def _pairs(group: dict) -> list[tuple[dict, dict]]:
-    """Neighbouring cells of a thread or mark group: phase 0 and 0.5, or smallest and median."""
+    """Neighbouring cells of a thread group: phase 0, then the copy half a dot lower."""
     cells = _cells(group)
     return list(zip(cells[0::2], cells[1::2], strict=True))
 
@@ -141,17 +148,16 @@ def test_group_1_cells_record_the_printed_head_measured_on_the_served_drawing(bu
         assert cell["head_dots"] == pytest.approx(measured, abs=0.05), cell["drawing"]
 
 
-def test_mark_heads_are_the_smallest_and_the_median_printed_head_of_group_1(built):
+def test_group_1_cells_record_the_drive_mark_of_their_head_view(built):
     _, index = built
-    heads = {cell["drawing"]: cell["head_dots"] for cell in _cells(_group(index, 1))}
-    smallest, median = min(heads.values()), statistics.median_low(heads.values())
 
-    assert index["mark_heads"] == {
-        "smallest": {"head_dots": smallest,
-                     "drawings": sorted(s for s, d in heads.items() if d == smallest)},
-        "median": {"head_dots": median,
-                   "drawings": sorted(s for s, d in heads.items() if d == median)},
-    }
+    assert {cell["drawing"]: cell["mark"] for cell in _cells(_group(index, 1))} == SHIPPED_MARKS
+
+
+def test_the_index_has_no_overall_mark_head_sizes(built):
+    _, index = built
+
+    assert "mark_heads" not in index
 
 
 @pytest.mark.parametrize("bars, pen", [(2, 1.5), (3, 2.0)])
@@ -243,14 +249,33 @@ def test_every_cell_is_centred_alone_in_the_tape_height_on_a_whole_dot(built, ba
         assert top + height_dots + cell.get("shift_dots", 0.0) <= STRIP_H_DOTS, cell["svg"]
 
 
-@pytest.mark.parametrize("bars", MARK_GROUPS)
-def test_mark_groups_hold_each_mark_on_the_smallest_then_the_median_head(built, bars):
-    _, index = built
-    small = index["mark_heads"]["smallest"]["head_dots"]
-    median = index["mark_heads"]["median"]["head_dots"]
+def _smallest_head(index: dict, kind: str) -> tuple[float, list[str]]:
+    """The smallest printed head among the group 1 drawings with mark ``kind``, and the
+    drawings that print it."""
+    heads = {c["drawing"]: c["head_dots"] for c in _cells(_group(index, 1))
+             if SHIPPED_MARKS[c["drawing"]] == kind}
+    smallest = min(heads.values())
+    return smallest, sorted(sid for sid, dots in heads.items() if dots == smallest)
 
-    assert [(cell["drawing"], cell["head_dots"]) for cell in _cells(_group(index, bars))] == [
-        (kind, head) for kind in MARKS for head in (small, median)]
+
+@pytest.mark.parametrize("bars", MARK_GROUPS)
+def test_mark_groups_hold_each_mark_once_on_its_smallest_shipped_head(built, bars):
+    _, index = built
+
+    assert [(cell["drawing"], cell["head_dots"], cell["head_drawings"])
+            for cell in _cells(_group(index, bars))] == [
+        (kind, *_smallest_head(index, kind)) for kind in MARKS]
+
+
+def test_mark_heads_today_are_set_by_these_drawings(built):
+    _, index = built
+
+    assert {kind: _smallest_head(index, kind) for kind in MARKS} == {
+        "slot": (pytest.approx(42.2, abs=0.05), ["din84"]),
+        "cross": (pytest.approx(45.1, abs=0.05), ["iso7047"]),
+        "hex_socket": (pytest.approx(27.4, abs=0.05), ["iso4762"]),
+        "hexalobular": (pytest.approx(27.4, abs=0.05), ["iso14579"]),
+    }
 
 
 @pytest.mark.parametrize("bars, lines, dots, note", [
@@ -398,7 +423,7 @@ def test_mark_cells_paint_their_layers_in_the_served_drawing_order(built, kind, 
                 assert _layer_ids((out / cell["svg"]).read_text()) == expected, cell["svg"]
 
 
-@pytest.mark.parametrize("head_dots", [27.415, 39.164])
+@pytest.mark.parametrize("head_dots", [27.415, 42.177])
 def test_mark_head_circle_and_pens_are_at_the_printed_dot_size(tmp_path, head_dots):
     out = tmp_path / "mark.svg"
     batch.render_mark("slot", head_dots, out)

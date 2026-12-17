@@ -2,11 +2,11 @@
 
 The strip is one row: each column holds one cell, alone and vertically centred in the 10 mm
 printable height, as a drawing sits on a 35 x 12 mm label. Group 1 is the 19 drawings as they
-would ship; groups 2 and 3 are four drawings with thread lines at 1.5 and 2.0 dots, each
+would ship; groups 2 and 3 are three drawings with thread lines at 1.5 and 2.0 dots, each
 drawing followed by a copy half a dot lower. Groups 4 to 6 are the four head-view drive marks
-on bare heads at true printed size, the smallest then the median printed head of group 1:
-group 4 with the shipped centre-line stubs, group 5 with a full centre-line cross through the
-head, group 6 with no head-view centre lines. This step writes one SVG per cell and an
+on bare heads at true printed size, each mark once, on the smallest head it prints on in
+group 1: group 4 with the shipped centre-line stubs, group 5 with a full centre-line cross
+through the head, group 6 with no head-view centre lines. This step writes one SVG per cell and an
 index.json naming every cell, its size and its top in dots; the strip is composed by
 catalog/qa/build-print-test-batch-a.mjs.
 
@@ -15,7 +15,6 @@ Usage (inside the pinned container):
 """
 import json
 import re
-import statistics
 from pathlib import Path
 
 from build123d import Edge, ExportSVG, LineType, Polyline, Unit
@@ -38,7 +37,7 @@ SHIPPED = (
     ("set_screw", ("din913", "din914", "din915", "din916")),
     ("shoulder_screw", ("iso7379",)),
 )
-THREAD_DRAWINGS = ("iso7045", "iso4762", "din916", "iso7379")
+THREAD_DRAWINGS = ("iso4762", "din916", "iso7379")
 THREAD_PENS = (1.5, 2.0)
 # Which dot rows a thin horizontal line prints on depends on where it falls on the dot grid,
 # and the app's placement fixes no phase. Shifts 0 and 0.5 dot bracket the 1-row and 2-row cases.
@@ -135,24 +134,28 @@ def render_mark(kind: str, head_dots: float, path: Path, centre_lines: str = STU
     exporter.write(str(path))
 
 
+def _front_mark(entry: dict) -> DriveMark:
+    return simplified_views(entry["family"], entry["shape"]).front_mark
+
+
 def printed_head_dots(entry: dict, svg_path: Path) -> float:
     """Head diameter of a written drawing in printed dots on the reference slot: its drive
     mark's head, which render_two_views checks against the drawn head view, at the slot's
     contain fit of the drawing's view box."""
     _, _, w, h = _view_box(svg_path)
     scale = min(render.LABEL_SLOT_W_MM / w, render.LABEL_SLOT_H_MM / h)
-    head_d = simplified_views(entry["family"], entry["shape"]).front_mark.head_d
-    return round(head_d * scale / _DOT_MM, 3)
+    return round(_front_mark(entry).head_d * scale / _DOT_MM, 3)
 
 
-def mark_heads(cells: list[dict]) -> dict:
-    """The smallest and the median (lower, so a real drawing's) printed head of ``cells``,
-    each with the drawings that print it."""
-    heads = [cell["head_dots"] for cell in cells]
-    return {name: {"head_dots": dots,
-                   "drawings": sorted(c["drawing"] for c in cells if c["head_dots"] == dots)}
-            for name, dots in (("smallest", min(heads)),
-                               ("median", statistics.median_low(heads)))}
+def smallest_head(cells: list[dict], kind: str) -> tuple[float, list[str]]:
+    """The smallest printed head among the ``cells`` whose drive mark is ``kind``, and the
+    drawings that print it."""
+    heads = [cell["head_dots"] for cell in cells if cell["mark"] == kind]
+    if not heads:
+        raise ValueError(f"no shipped drawing has a {kind} mark")
+    smallest = min(heads)
+    return smallest, sorted(c["drawing"] for c in cells
+                            if c["mark"] == kind and c["head_dots"] == smallest)
 
 
 def _columns(cells: list[dict]) -> list[dict]:
@@ -173,6 +176,7 @@ def build(out_dir: Path) -> dict:
             _render_drawing(entries[sid], out_dir / name)
             shipped.append(_placed({"svg": name, "drawing": sid, "family": family,
                                     "variant": "as served",
+                                    "mark": _front_mark(entries[sid]).kind,
                                     "head_dots": printed_head_dots(entries[sid], out_dir / name)},
                                    _slot_fit_mm(out_dir / name)))
     groups.append({"label": "batch A drawings as they would ship", "layout": "fit",
@@ -193,20 +197,19 @@ def build(out_dir: Path) -> dict:
         groups.append({"label": variant, "layout": "fit", "thread_dots": pen,
                        "cells": _columns(cells)})
 
-    heads = mark_heads(shipped)
+    heads = {kind: smallest_head(shipped, kind) for kind in MARKS}
     line_dots = {STUBS: render.HEAD_STUB_DOTS, FULL_CROSS: render.CENTER_OVERHANG_DOTS,
                  NO_LINES: None}
     for centre_lines, note in CENTRE_LINE_VARIANTS:
         cells = []
         for kind in MARKS:
-            for head in ("smallest", "median"):
-                head_dots = heads[head]["head_dots"]
-                name = f"mark__{kind}__{head}__{centre_lines.replace(' ', '_')}.svg"
-                render_mark(kind, head_dots, out_dir / name, centre_lines=centre_lines)
-                _, _, w, h = _view_box(out_dir / name)
-                cells.append(_placed({"svg": name, "drawing": kind, "head_dots": head_dots,
-                                      "variant": f"head {head_dots:.1f} dots, {note}"},
-                                     [w, h]))
+            head_dots, head_drawings = heads[kind]
+            name = f"mark__{kind}__{centre_lines.replace(' ', '_')}.svg"
+            render_mark(kind, head_dots, out_dir / name, centre_lines=centre_lines)
+            _, _, w, h = _view_box(out_dir / name)
+            cells.append(_placed({"svg": name, "drawing": kind, "head_dots": head_dots,
+                                  "head_drawings": head_drawings,
+                                  "variant": f"head {head_dots:.1f} dots, {note}"}, [w, h]))
         groups.append({"label": f"head-view drive marks at true size, {note}",
                        "layout": "true size", "centre_lines": centre_lines,
                        "centre_line_dots": line_dots[centre_lines],
@@ -217,7 +220,6 @@ def build(out_dir: Path) -> dict:
         "png": PNG,
         "reading": ("one row: groups left to right, group n introduced by n solid bars; in a "
                     "group the cells left to right, one per column"),
-        "mark_heads": heads,
         "groups": [{"bars": bars, **group} for bars, group in enumerate(groups, start=1)],
     }
     (out_dir / "index.json").write_text(json.dumps(index, indent=2) + "\n")

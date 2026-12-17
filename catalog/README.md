@@ -45,9 +45,9 @@ app will offer. The flag comes from the entry's family in `catalog/models/_regis
 - A threaded family is ready only when it is also in `READY_THREADED_FAMILIES`. Add a
   family there only when both of its views follow ISO 6410-3 Table 1. The set is empty
   today: the slotted, socket, set and shoulder screws are drawn in simplified views, but
-  no family draws thread lines yet. They come in step A3 of roadmap batch A, which takes
-  them from batch D (both in the roadmap's ISO 6410-3 section); whether a family can be
-  ready without them is the open roadmap decision on the meaning of "follows ISO 6410-3".
+  no served drawing has thread lines yet (see "Thread lines exist but are off" below);
+  whether a family can be ready without them is the open roadmap decision on the meaning
+  of "follows ISO 6410-3".
 - An alias entry takes `ready` from its base drawing.
 
 `build_catalog` writes the flag, so rebuild the catalog after changing either set. Also add
@@ -104,6 +104,13 @@ mark as a filled black shape with no outline on its own `Solid` layer, a hexagon
 an outline on `Visible`. Its centre lines are only four stubs outside the head circle,
 `HEAD_STUB_DOTS` long.
 Departures from Table 1 are listed in `catalog/ISO6410-DEVIATIONS.md`.
+
+**Thread lines exist but are off.** Each of the four families gives its thread as a
+`ThreadRun` (`catalog/views.py`; the whole shank on the slotted and socket screws, see row 18
+of `catalog/ISO6410-DEVIATIONS.md`), and `render_two_views(..., thread_dots=...)` draws it as two
+thread lines on a `Thread` layer. `build_catalog` passes no pen, so no served drawing has
+them. Whether they are switched on, and at which pen, waits for the batch A print test; how to
+build, print and judge its strip is in `catalog/qa/PRINT-TEST-BATCH-A.md`.
 
 **Families without simplified views keep build123d's default `look_at`,** which tilts and
 slightly stretches their side view (see the comment in `render_two_views`,

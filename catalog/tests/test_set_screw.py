@@ -239,3 +239,43 @@ def test_registry_hands_out_the_simplified_views_of_a_set_screw():
     from catalog.models._registry import simplified_views
 
     assert simplified_views("set_screw", DOG).front_mark == DriveMark("hex_socket", DOG["d"])
+
+
+_THREAD_START = {"flat": (FLAT, 0.0), "cone": (CONE, CONE["point_h"]),
+                 "dog": (DOG, DOG["point_h"]), "cup": (CUP, 0.0)}
+
+
+def _flank(cfg):
+    return cfg["socket_af"] / math.sqrt(3.0)
+
+
+@pytest.mark.parametrize("case", _THREAD_START)
+def test_thread_runs_from_the_point_end_to_the_socket_end(case):
+    from catalog.models.set_screw import set_screw_views
+    from catalog.views import ThreadRun
+
+    cfg, z_start = _THREAD_START[case]
+    half_gap = (cfg["d"] / 2.0 - _flank(cfg)) / 2.0
+
+    assert set_screw_views(**cfg).side_threads == (
+        ThreadRun(z_from=z_start, z_to=cfg["length"], radius=cfg["d"] / 2.0,
+                  max_inset=pytest.approx(half_gap)),)
+
+
+@pytest.mark.parametrize("case", _THREAD_START)
+def test_thread_lines_print_between_the_outline_and_the_pocket_flank(tmp_path, case):
+    import xml.etree.ElementTree as ET
+
+    from catalog.models.set_screw import set_screw_views
+    from catalog.render import DEFAULT_AXIS_Z, render_two_views
+
+    cfg, _ = _THREAD_START[case]
+    views = set_screw_views(**cfg)
+    out = tmp_path / f"{case}.svg"
+    render_two_views(views.side_part, DEFAULT_AXIS_Z, str(out), views=views, thread_dots=2.5)
+
+    thread = next(g for g in ET.fromstring(out.read_text()).iter() if g.get("id") == "Thread")
+    offsets = {round(abs(float(line.get(y))), 6) for line in thread for y in ("y1", "y2")}
+    width = float(thread.get("stroke-width"))
+    assert len(thread) == 2
+    assert all(_flank(cfg) + width < v < cfg["d"] / 2.0 - width for v in offsets)

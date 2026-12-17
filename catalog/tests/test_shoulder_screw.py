@@ -183,3 +183,11 @@ def test_registry_hands_out_the_simplified_views_of_a_shoulder_screw():
     from catalog.models._registry import simplified_views
 
     assert simplified_views("shoulder_screw", _shape()).front_mark == DriveMark("hex_socket", DK)
+
+
+def test_thread_runs_over_the_thread_envelope_only():
+    from catalog.models.shoulder_screw import shoulder_screw_views
+    from catalog.views import ThreadRun
+
+    assert shoulder_screw_views(**_shape()).side_threads == (
+        ThreadRun(z_from=TIP_Z, z_to=-SHOULDER_LEN, radius=D_THREAD / 2),)

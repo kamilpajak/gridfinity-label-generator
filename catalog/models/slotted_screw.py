@@ -34,7 +34,7 @@ from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 
 from catalog.drive_marks import DriveMark
 from catalog.models.screw_common import _screw_shank
-from catalog.views import SimplifiedViews, side_segment
+from catalog.views import SimplifiedViews, ThreadRun, side_segment
 
 _HEADS = ("cheese", "pan", "countersunk", "raised")
 _DRIVES = ("slot", "cross")
@@ -310,7 +310,8 @@ def slotted_screw_views(**shape) -> SimplifiedViews:
     ``shape`` takes the ``slotted_screw`` keyword arguments. Both views project the screw with
     the recess uncut and without ``crown_r`` or ``tip_chamfer`` (clause 4.1: no chamfers, no
     screw-end shape). The head view carries the drive mark. A slot draws nothing in the side
-    view; a cross draws two lines parallel to the axis at ``+-drive_m / 4``."""
+    view; a cross draws two lines parallel to the axis at ``+-drive_m / 4``. The data gives no
+    thread length, so the thread runs over the whole shank."""
     part = slotted_screw(**{**shape, "crown_r": None, "tip_chamfer": None, "cut_drive": False})
     symbols = ()
     if shape["drive"] == "cross":
@@ -319,6 +320,7 @@ def slotted_screw_views(**shape) -> SimplifiedViews:
             shape["head"], shape["dk"], shape["k"], shape["drive_t"], x, shape.get("raised_f"),
             shape.get("pan_corner_r"), shape.get("pan_dome_r"))
         symbols = tuple(side_segment(z_low, side * x, z_high, side * x) for side in (1.0, -1.0))
+    thread = ThreadRun(z_from=-shape["length"], z_to=0.0, radius=shape["d_shank"] / 2.0)
     return SimplifiedViews(front_part=part, side_part=part,
                            front_mark=DriveMark(shape["drive"], shape["dk"]),
-                           side_symbols=symbols)
+                           side_symbols=symbols, side_threads=(thread,))
